@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function() {
+            function getCookie(name) {
+                const value = `; ${document.cookie}`;
+                const parts = value.split(`; ${name}=`);
+                if (parts.length === 2) return parts.pop().split(';').shift();
+                return null;
+            }
+            const rememberMe = getCookie("remember_me_dashboard");
+            if (rememberMe && rememberMe !== "true") {
+                const navEntries = performance.getEntriesByType("navigation");
+                const navType = navEntries.length > 0 ? navEntries[0].type : "navigate";
+                const urlParams = new URLSearchParams(window.location.search);
+                const isFromLogin = urlParams.get('login') === 'true';
+                const clickedInternal = sessionStorage.getItem("clicked_internal_link") === "true";
+                const tabSessionActive = sessionStorage.getItem("tab_session_active") === "true";
+                
+                if (isFromLogin) {
+                    sessionStorage.setItem("tab_session_active", "true");
+                    sessionStorage.removeItem("clicked_internal_link");
+                    const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                    window.history.replaceState({path: cleanUrl}, '', cleanUrl);
+                    return;
+                }
+                
+                if (navType === "reload" || (navType === "back_forward" && tabSessionActive)) {
+                    sessionStorage.setItem("tab_session_active", "true");
+                    return;
+                }
+                
+                if (clickedInternal) {
+                    sessionStorage.setItem("tab_session_active", "true");
+                    sessionStorage.removeItem("clicked_internal_link");
+                    return;
+                }
+                
+                sessionStorage.removeItem("tab_session_active");
+                sessionStorage.removeItem("clicked_internal_link");
+                window.location.href = "/logout";
+            }
+        })();
+    </script>
+    <title>제출 현황 대시보드</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(22, 30, 49, 0.45);
+            --card-border: rgba(255, 255, 255, 0.05);
+            --card-border-hover: rgba(59, 130, 246, 0.3);
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.2);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            
+            --font-sans: 'Inter', 'Noto Sans KR', sans-serif;
+            --font-number: 'Inter', sans-serif;
+            
+            --status-green: #10b981;
+            --status-green-bg: rgba(16, 185, 129, 0.1);
+            --status-green-border: rgba(16, 185, 129, 0.25);
+            
+            --status-red: #ef4444;
+            --status-red-bg: rgba(239, 68, 68, 0.12);
+            --status-red-border: rgba(239, 68, 68, 0.25);
+            
+            --status-amber: #f59e0b;
+            --status-amber-bg: rgba(245, 158, 11, 0.1);
+            --status-amber-border: rgba(245, 158, 11, 0.25);
+            
+            --status-orange: #f97316;
+            --status-orange-bg: rgba(249, 115, 22, 0.1);
+            --status-orange-border: rgba(249, 115, 22, 0.25);
+            
+            --status-blue: #0ea5e9;
+            --status-blue-bg: rgba(14, 165, 233, 0.1);
+            --status-blue-border: rgba(14, 165, 233, 0.25);
+            
+            --status-purple: #a855f7;
+            --status-purple-bg: rgba(168, 85, 247, 0.1);
+            --status-purple-border: rgba(168, 85, 247, 0.25);
+            
+            --status-gray: #6b7280;
+            --status-gray-bg: rgba(107, 114, 128, 0.08);
+            --status-gray-border: rgba(107, 114, 128, 0.2);
+            
+            --status-teal: #60a5fa;
+            --status-teal-bg: rgba(255, 255, 255, 0.05);
+            --status-teal-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            letter-spacing: -0.015em;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.07) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.04) 0%, transparent 45%);
+            background-attachment: fixed;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                padding: 1.5rem 1rem;
+            }
+        }
+
+        /* ── Button System ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.7rem 1.25rem;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-decoration: none;
+            color: white;
+            background: transparent;
+            outline: none;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            border-color: transparent;
+            box-shadow: 0 4px 14px var(--primary-glow);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45);
+        }
+
+        .btn-primary:disabled {
+            background-color: rgba(59, 130, 246, 0.4);
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 992px) {
+            header {
+                flex-direction: row !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 0.5rem !important;
+            }
+            .header-actions {
+                flex-wrap: nowrap !important;
+                gap: 0.35rem !important;
+            }
+            .header-actions .btn-text,
+            .header-actions .box-label {
+                display: none !important;
+            }
+            #active-folder-box, #auto-refresh-box {
+                padding: 0.5rem 0.75rem !important;
+                font-size: 0.8rem !important;
+                min-width: unset !important;
+            }
+            .btn {
+                padding: 0.5rem 0.75rem !important;
+                font-size: 0.8rem !important;
+            }
+            .header-title p {
+                display: none !important;
+            }
+            .header-title h1 {
+                font-size: 1.2rem !important;
+            }
+        }
+
+        /* ── Header ── */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 1.75rem;
+            margin-bottom: 2.5rem;
+            gap: 1.5rem;
+        }
+
+        .header-title h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 40%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.03em;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .header-title p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 1.25rem;
+            align-items: center;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+                gap: 1rem;
+            }
+            .header-title h1 {
+                font-size: 1.75rem;
+                justify-content: center;
+            }
+            .header-title p {
+                font-size: 0.85rem;
+            }
+            .header-actions {
+                justify-content: center;
+            }
+            .header-actions .btn {
+                flex: 1;
+            }
+        }
+
+        /* ── Info Grid ── */
+        .admin-primary-info-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .admin-secondary-info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .info-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1.25rem 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+            min-width: 0;
+        }
+
+        /* compact 카드: 보조 정보용 슬림 카드 */
+        .info-card.compact {
+            padding: 0.65rem 1.25rem;
+            border-radius: 12px;
+            background: var(--card-bg);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-height: 52px;
+            min-width: 0;
+            flex-direction: row;
+        }
+
+        .info-card.compact .info-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .info-card.compact .info-details {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-direction: row;
+            flex-wrap: wrap;
+        }
+
+        .info-card.compact .info-label {
+            margin-bottom: 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .info-card.compact .info-value {
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .info-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .info-card.compact .info-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+        }
+
+        .info-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            min-width: 0;
+            flex-grow: 1;
+        }
+
+        .info-label {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        .info-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: white;
+            word-break: keep-all;
+            overflow-wrap: anywhere;
+            white-space: normal;
+            line-height: 1.35;
+        }
+
+        .info-card.compact .info-value {
+            font-size: 0.9rem;
+        }
+
+        .info-value.text-green { color: var(--status-green); }
+        .info-value.text-blue { color: var(--status-blue); }
+        .info-value.text-amber { color: var(--status-amber); }
+
+        @media (max-width: 1024px) {
+            .admin-primary-info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .admin-secondary-info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .admin-primary-info-grid {
+                grid-template-columns: 1fr;
+                gap: 0.9rem;
+            }
+            .admin-secondary-info-grid {
+                grid-template-columns: 1fr;
+                gap: 0.9rem;
+            }
+            .info-card {
+                padding: 1.1rem 1.25rem;
+            }
+            .info-value {
+                font-size: 0.95rem;
+            }
+        }
+
+        /* ── Stats Summary KPIs ── */
+        .stats-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .stat-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .stat-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-family: var(--font-number);
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .stat-done .stat-icon { background: var(--status-green-bg); color: var(--status-green); border: 1px solid var(--status-green-border); }
+        .stat-duplicate .stat-icon { background: var(--status-amber-bg); color: var(--status-amber); border: 1px solid var(--status-amber-border); }
+        .stat-checkneeded .stat-icon { background: var(--status-blue-bg); color: var(--status-blue); border: 1px solid var(--status-blue-border); }
+        .stat-missing .stat-icon { background: var(--status-red-bg); color: var(--status-red); border: 1px solid var(--status-red-border); }
+
+        @media (max-width: 1024px) {
+            .stats-summary {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-summary {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.75rem;
+            }
+            .stat-card {
+                padding: 1rem;
+                gap: 0.75rem;
+            }
+            .stat-value {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* ── Dashboard Grid & Team Cards ── */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1279px) {
+            .dashboard-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 900px) {
+            .dashboard-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .dashboard-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+        }
+
+        .team-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 1.5rem;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 180px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+        }
+
+        .team-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: transparent;
+            transition: background 0.3s;
+            border-radius: inherit;
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        .team-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+            border-color: var(--card-border-hover);
+        }
+
+        .team-header {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .team-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            width: 100%;
+        }
+
+        .team-name {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: white;
+            white-space: normal;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+
+        .status-mode-label {
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.3);
+            font-weight: 500;
+        }
+
+        .member-name-container,
+        .team-topic-container {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .member-name-text,
+        .team-topic-text {
+            white-space: normal;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.3rem 0.65rem;
+            border-radius: 30px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .badge-static {
+            cursor: default !important;
+        }
+
+        .badge-green {
+            background-color: var(--status-green-bg);
+            color: var(--status-green);
+            border: 1px solid var(--status-green-border);
+        }
+
+        .badge-red {
+            background-color: var(--status-red-bg);
+            color: var(--status-red);
+            border: 1px solid var(--status-red-border);
+        }
+
+        .badge-amber {
+            background-color: var(--status-amber-bg);
+            color: var(--status-amber);
+            border: 1px solid var(--status-amber-border);
+        }
+
+        .badge-orange {
+            background-color: var(--status-orange-bg);
+            color: var(--status-orange);
+            border: 1px solid var(--status-orange-border);
+        }
+
+        .badge-blue {
+            background-color: var(--status-blue-bg);
+            color: var(--status-blue);
+            border: 1px solid var(--status-blue-border);
+        }
+
+        .badge-purple {
+            background-color: var(--status-purple-bg);
+            color: var(--status-purple);
+            border: 1px solid var(--status-purple-border);
+        }
+
+        .badge-gray {
+            background-color: var(--status-gray-bg);
+            color: var(--status-gray);
+            border: 1px solid var(--status-gray-border);
+        }
+
+        .badge-teal {
+            background-color: var(--status-teal-bg);
+            color: var(--status-teal);
+            border: 1px solid var(--status-teal-border);
+        }
+
+        .team-body {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-icon {
+            font-size: 1.1rem;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            margin-top: 2px;
+        }
+
+        .file-name {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: white;
+            white-space: normal;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+
+        .file-name.placeholder {
+            color: var(--text-muted);
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .file-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            margin-top: 0.5rem;
+        }
+
+        .file-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .meta-label {
+            color: rgba(255, 255, 255, 0.4);
+            min-width: 58px;
+        }
+
+        .meta-value {
+            color: rgba(255, 255, 255, 0.75);
+            white-space: normal;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+
+        .team-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-top: 0.75rem;
+            margin-top: auto;
+        }
+
+        .folder-link {
+            color: var(--primary);
+            text-decoration: none;
+            transition: color 0.2s;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .folder-link:hover {
+            color: #60a5fa;
+            text-decoration: underline;
+        }
+
+        .view-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: var(--status-green);
+            font-weight: 700;
+            text-decoration: none;
+            transition: color 0.2s;
+            font-size: 0.8rem;
+        }
+
+        .view-link:hover {
+            color: #6ee7b7;
+            text-decoration: underline;
+        }
+
+        .view-link-disabled {
+            color: var(--text-muted);
+            cursor: not-allowed;
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        .team-card-green::before  { background: var(--status-green); }
+        .team-card-red::before    { background: var(--status-red); }
+        .team-card-amber::before  { background: var(--status-amber); }
+        .team-card-orange::before { background: var(--status-orange); }
+        .team-card-blue::before   { background: var(--status-blue); }
+        .team-card-purple::before { background: var(--status-purple); }
+        .team-card-gray::before   { background: var(--status-gray); }
+        .team-card-teal::before   { background: var(--status-teal); }
+
+        .team-card-green:hover  { border-color: rgba(16, 185, 129, 0.35); }
+        .team-card-red:hover    { border-color: rgba(239, 68, 68, 0.35); }
+        .team-card-amber:hover  { border-color: rgba(245, 158, 11, 0.35); }
+        .team-card-orange:hover { border-color: rgba(249, 115, 22, 0.35); }
+        .team-card-blue:hover   { border-color: rgba(14, 165, 233, 0.35); }
+        .team-card-purple:hover { border-color: rgba(168, 85, 247, 0.35); }
+        .team-card-gray:hover   { border-color: rgba(107, 114, 128, 0.25); }
+        .team-card-teal:hover   { border-color: rgba(96, 165, 250, 0.35); }
+
+        /* ── Modals & Settings System ── */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 12, 20, 0.6);
+            backdrop-filter: blur(16px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            animation: modalFadeIn 0.2s ease forwards;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        .modal-container {
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            width: 90vw;
+            max-width: 1000px;
+            height: 700px; /* 고정 높이 유지 */
+            max-height: 90vh;
+            min-height: 500px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            animation: modalSlideIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .modal-container form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .settings-content-container::-webkit-scrollbar,
+        .settings-sidebar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .settings-content-container::-webkit-scrollbar-thumb,
+        .settings-sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+        }
+        .settings-content-container::-webkit-scrollbar-track,
+        .settings-sidebar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        @keyframes modalSlideIn {
+            from { transform: translateY(24px); opacity: 0.5; }
+            to   { transform: translateY(0);    opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.25rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            flex-shrink: 0;
+        }
+
+        .modal-header h2 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+        }
+
+        .modal-close:hover {
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .settings-tabs-container {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .settings-sidebar {
+            width: 220px;
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.01);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 0;
+            gap: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        .settings-tab-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.85rem 1.5rem;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.25s;
+            width: 100%;
+        }
+
+        .settings-tab-btn:hover {
+            color: white;
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .settings-tab-btn.active {
+            color: var(--primary);
+            background: rgba(59, 130, 246, 0.08);
+            border-left: 3px solid var(--primary);
+            font-weight: 700;
+        }
+
+        .settings-tab-btn.text-red {
+            color: #f87171 !important;
+        }
+        .settings-tab-btn.text-red:hover {
+            background: rgba(239, 68, 68, 0.08);
+        }
+
+        .settings-content-container {
+            flex: 1;
+            padding: 2rem 2.5rem;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .settings-tab-pane {
+            display: none;
+        }
+        .settings-tab-pane.active {
+            display: block;
+        }
+
+        .form-group-row {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 1rem;
+            padding: 1.25rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            margin-bottom: 1rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #cbd5e1;
+        }
+
+        .form-control {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 0.65rem 0.85rem;
+            color: white;
+            font-family: var(--font-sans);
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+        }
+
+        .form-control:disabled {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.3);
+            cursor: not-allowed;
+        }
+
+        .modal-footer {
+            padding: 1.25rem 2.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            background: #090d16;
+            flex-shrink: 0;
+            position: sticky;
+            bottom: 0;
+        }
+
+        /* 📱 반응형 설정 모달 최적화 */
+        @media (max-width: 768px) {
+            .modal-container {
+                width: 95vw;
+                height: 80vh; /* 모바일/태블릿에서도 80vh 고정 높이 적용하여 요동 방지 */
+                max-height: 90vh;
+                border-radius: 16px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .settings-tabs-container {
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+                overflow: hidden;
+            }
+            .settings-sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                flex-direction: row;
+                overflow-x: auto;
+                padding: 0.5rem;
+                gap: 0.5rem;
+                height: auto;
+                scrollbar-width: none;
+                flex-shrink: 0;
+            }
+            .settings-sidebar div[style*="flex: 1"] {
+                display: none !important;
+            }
+            .settings-sidebar::-webkit-scrollbar {
+                display: none;
+            }
+            .settings-tab-btn {
+                width: auto;
+                white-space: nowrap;
+                padding: 0.75rem 1.25rem;
+                border-radius: 8px;
+            }
+            .settings-tab-btn.active {
+                border-left: none;
+                border-bottom: 3px solid var(--primary);
+                background: rgba(59, 130, 246, 0.08);
+            }
+            .settings-content-container {
+                padding: 1.25rem;
+                flex: 1;
+                overflow-y: auto;
+                min-height: 0;
+            }
+            .form-group-row {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+                padding: 1rem;
+            }
+            .modal-footer {
+                padding: 1rem 1.5rem;
+            }
+            .modal-footer .btn {
+                flex: 1;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .server-status-grid {
+                grid-template-columns: 1fr !important;
+            }
+            .server-status-grid > div {
+                grid-column: span 1 !important;
+            }
+        }
+
+        /* ── Loading Overlay ── */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 12, 20, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 9000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            color: white;
+        }
+
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(255, 255, 255, 0.08);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-chip {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.25rem 0.65rem;
+            border-radius: 6px;
+            white-space: nowrap;
+            text-align: center;
+            width: 80px;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        .chip-green {
+            background: var(--status-green-bg);
+            color: var(--status-green);
+            border: 1px solid var(--status-green-border);
+        }
+
+        .chip-red {
+            background: var(--status-red-bg);
+            color: var(--status-red);
+            border: 1px solid var(--status-red-border);
+        }
+
+        .chip-amber {
+            background: var(--status-amber-bg);
+            color: var(--status-amber);
+            border: 1px solid var(--status-amber-border);
+        }
+
+        .chip-orange {
+            background: var(--status-orange-bg);
+            color: var(--status-orange);
+            border: 1px solid var(--status-orange-border);
+        }
+
+        .chip-blue {
+            background: var(--status-blue-bg);
+            color: var(--status-blue);
+            border: 1px solid var(--status-blue-border);
+        }
+
+        .chip-teal {
+            background: var(--status-teal-bg);
+            color: var(--status-teal);
+            border: 1px solid var(--status-teal-border);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="header-title">
+                <h1>
+                    <i data-lucide="layout-dashboard" style="color: var(--primary); width: 32px; height: 32px;"></i>
+                    제출 현황 대시보드
+                </h1>
+                <p>Google Drive 발표 자료 실시간 감지 대시보드</p>
+            </div>
+            
+            <div class="header-actions" style="display: flex; align-items: center; gap: 0.75rem;">
+                <!-- Active Folder Pill Box -->
+                <div id="active-folder-box" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.25rem; border-radius: 10px; font-size: 0.88rem; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); min-height: 40px; justify-content: center; backdrop-filter: blur(12px);">
+                    <i data-lucide="folder" style="width: 15px; height: 15px; color: var(--primary);"></i>
+                    <span class="box-label" style="color: var(--text-muted); font-weight: 500; margin-right: 0.25rem;">발표 폴더:</span>
+                    <span id="info-active-folder" style="color: #fff; font-weight: 700;">{{ folder_label or '-' }}</span>
+                </div>
+                <!-- Auto Refresh Status Box -->
+                <div id="auto-refresh-box" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.25rem; border-radius: 10px; font-size: 0.88rem; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); min-height: 40px; min-width: 150px; justify-content: center; backdrop-filter: blur(12px);">
+                    <i data-lucide="refresh-cw" id="refresh-icon" style="width: 15px; height: 15px; color: var(--status-blue); transition: transform 0.25s;"></i>
+                    <span id="cooldown-timer-text" style="font-weight: 700;">자동 갱신 중</span>
+                </div>
+
+                <button class="btn btn-secondary" onclick="openSettingsModal()" style="min-height: 40px;">
+                    <i data-lucide="settings"></i>
+                    <span class="btn-text">설정</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 상단 정보 영역 -->
+
+
+
+
+        <!-- Stats Summary KPIs -->
+        <div class="stats-summary">
+            <div class="stat-card stat-done" id="stat-done-container">
+                <div class="stat-icon"><i data-lucide="check-circle-2"></i></div>
+                <div class="stat-info">
+                    <span class="stat-label">제출 완료</span>
+                    <span class="stat-value" id="kpi-submitted">0</span>
+                </div>
+            </div>
+            <div class="stat-card stat-duplicate" id="stat-duplicate-container">
+                <div class="stat-icon"><i data-lucide="alert-triangle"></i></div>
+                <div class="stat-info">
+                    <span class="stat-label">중복 제출</span>
+                    <span class="stat-value" id="kpi-duplicate">0</span>
+                </div>
+            </div>
+            <div class="stat-card stat-checkneeded" id="stat-checkneeded-container">
+                <div class="stat-icon"><i data-lucide="eye" style="color: #38bdf8;"></i></div>
+                <div class="stat-info">
+                    <span class="stat-label" style="color: #38bdf8;">확인 필요</span>
+                    <span class="stat-value" id="kpi-checkneeded" style="color: #38bdf8;">0</span>
+                </div>
+            </div>
+            <div class="stat-card stat-missing" id="stat-missing-container">
+                <div class="stat-icon"><i data-lucide="x-circle"></i></div>
+                <div class="stat-info">
+                    <span class="stat-label">미제출 / 미완성</span>
+                    <span class="stat-value" id="kpi-missing">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 12-Team Dashboard Grid -->
+        <div class="dashboard-grid">
+            {% for team in teams %}
+            {% set card_class = "team-card-gray" %}
+            {% set badge_class = "badge-gray" %}
+            {% set icon_name = "circle" %}
+            {% if team.status == "제출 완료" %}
+                {% set card_class = "team-card-green" %}
+                {% set badge_class = "badge-green" %}
+                {% set icon_name = "check-circle" %}
+            {% elif team.status == "확인 중" %}
+                {% set card_class = "team-card-teal" %}
+                {% set badge_class = "badge-teal" %}
+                {% set icon_name = "refresh-cw" %}
+            {% elif team.status == "중복 제출" %}
+                {% set card_class = "team-card-amber" %}
+                {% set badge_class = "badge-amber" %}
+                {% set icon_name = "alert-triangle" %}
+            {% elif team.status == "미완성" %}
+                {% set card_class = "team-card-orange" %}
+                {% set badge_class = "badge-orange" %}
+                {% set icon_name = "clock" %}
+            {% elif team.status == "확인 필요" %}
+                {% set card_class = "team-card-blue" %}
+                {% set badge_class = "badge-blue" %}
+                {% set icon_name = "eye" %}
+            {% elif team.status == "미제출" %}
+                {% set card_class = "team-card-red" %}
+                {% set badge_class = "badge-red" %}
+                {% set icon_name = "x-circle" %}
+            {% elif team.status == "미설정" %}
+                {% set card_class = "team-card-purple" %}
+                {% set badge_class = "badge-purple" %}
+                {% set icon_name = "settings" %}
+            {% endif %}
+            
+            <div class="team-card {{ card_class }}" data-status="{{ team.status }}" data-idx="{{ team.idx }}">
+                <div class="team-header">
+                    <div class="team-title-row">
+                        <span class="team-name" title="{{ team.team }}">{{ team.team }}</span>
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem;">
+                            <span class="badge {{ badge_class }}" onclick='openStatusOverrideModal({{ team.idx }}, {{ team.team|tojson }}, {{ team.status|tojson }})' title="클릭하여 상태 변경">
+                                <i data-lucide="{{ icon_name }}" style="width:12px;height:12px;"></i>
+                                {{ team.status }}
+                            </span>
+                            <span class="badge {% if team.presentation_status == '완료' %}badge-green{% else %}badge-gray{% endif %} presentation-badge" onclick='togglePresentationStatus({{ team.idx }})' title="클릭하여 발표 상태 변경 (대기/완료)" style="cursor: pointer; margin-top: 0.25rem;">
+                                <i data-lucide="mic" style="width:12px;height:12px;"></i>
+                                발표: {{ team.presentation_status or '대기' }}
+                            </span>
+                            <span class="status-mode-label">
+                                {% if team.override_status %}
+                                    [수동 지정]
+                                {% else %}
+                                    [자동 감지]
+                                {% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="member-name-container" title="{{ team.member_name }}" style="display: {% if team.member_name %}flex{% else %}none{% endif %};">
+                        <i data-lucide="user" style="width:12px;height:12px;flex-shrink:0;"></i>
+                        <span class="member-name-text">{{ team.member_name }}</span>
+                    </div>
+                    <div class="team-topic-container" title="{{ team.topic or '' }}" style="display: {% if team.topic %}flex{% else %}none{% endif %};">
+                        <i data-lucide="tag" style="width:12px;height:12px;flex-shrink:0;"></i>
+                        <span class="team-topic-text">주제: {{ team.topic or '' }}</span>
+                    </div>
+                </div>
+
+                <div class="team-body">
+                    {% set is_error_file = team.file_name and ("생성되지 않음" in team.file_name or "설정 탭에서" in team.file_name or "credentials.json" in team.file_name) %}
+                    <div class="file-info" {% if not is_error_file %}onclick='openFileListModal({{ team.team|tojson }})' style="cursor: pointer; padding: 0.4rem; margin: -0.4rem; border-radius: 8px; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.04)'" onmouseout="this.style.background='transparent'" title="클릭하여 제출 파일 목록 보기 및 대표 지정"{% else %}style="cursor: default; padding: 0.4rem; margin: -0.4rem;"{% endif %}>
+                        {% if team.status == "제출 완료" %}
+                            <span class="file-icon"><i data-lucide="file-text" style="color: var(--status-green);"></i></span>
+                            <span class="file-name" title="{{ team.file_name }}">{{ team.file_name }}</span>
+                        {% elif team.status == "확인 중" %}
+                            <span class="file-icon"><i data-lucide="refresh-cw" style="color: var(--status-teal);"></i></span>
+                            <span class="file-name" title="{{ team.file_name }}" style="color: var(--status-teal); font-weight: 600;">{{ team.file_name }}</span>
+                        {% elif team.status == "중복 제출" %}
+                            <span class="file-icon"><i data-lucide="alert-circle" style="color: var(--status-amber);"></i></span>
+                            <span class="file-name placeholder" style="color: #fbbf24; font-weight: 600;" title="{{ team.file_name }}">{{ team.file_name }}</span>
+                        {% elif team.status == "미완성" %}
+                            <span class="file-icon"><i data-lucide="clock" style="color: #fb923c;"></i></span>
+                            <span class="file-name" title="{{ team.file_name }}" style="color: #fb923c; font-weight: 600;">{{ team.file_name }}</span>
+                        {% elif team.status == "확인 필요" %}
+                            <span class="file-icon"><i data-lucide="eye" style="color: #38bdf8;"></i></span>
+                            <span class="file-name" title="{{ team.file_name }}" style="color: #38bdf8; font-weight: 600;">{{ team.file_name }}</span>
+                        {% else %}
+                            <span class="file-icon"><i data-lucide="file-warning" style="color: var(--text-muted);"></i></span>
+                            <span class="file-name placeholder" title="{{ team.file_name }}">{{ team.file_name }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="file-meta-container" style="display: {% if team.status in ['제출 완료', '확인 중', '중복 제출', '미완성', '확인 필요'] %}block{% else %}none{% endif %};">
+                        <div class="file-meta">
+                            <div class="file-meta-row">
+                                <span class="meta-label">업로드일</span>
+                                <span class="meta-value">{{ team.created_at }}</span>
+                            </div>
+                            <div class="file-meta-row">
+                                <span class="meta-label">최종 수정</span>
+                                <span class="meta-value">{{ team.updated_at }}</span>
+                            </div>
+                            <div class="file-meta-row">
+                                <span class="meta-label">수정자</span>
+                                <span class="meta-value">{{ team.modifier }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% set comment_color = "#ffffff" if team.comment else "rgba(255,255,255,0.2)" %}
+                    <div onclick="const ta = this.querySelector('textarea'); if(ta) ta.focus();" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed rgba(255,255,255,0.06); cursor: text;">
+                        <div style="font-size:0.78rem; color: {{ comment_color }}; display:flex; align-items:flex-start; gap:0.35rem; width:100%;">
+                            <i data-lucide="message-square" style="width:12px;height:12px;flex-shrink:0;margin-top:3px;" id="comment-icon-{{ team.idx }}"></i>
+                            <textarea 
+                                   placeholder="메모 입력..." 
+                                   onblur="saveTeamComment({{ team.idx }}, this.value, this)"
+                                   oninput="autoResizeTextarea(this)"
+                                   rows="1"
+                                   style="background:transparent; border:none; color:{{ comment_color }}; font-size:0.78rem; font-weight:400; width:100%; outline:none; padding:0; margin:0; resize:none; overflow:hidden; font-family:inherit; line-height:1.4;"
+                                   onfocus="this.style.color='#ffffff'; document.getElementById('comment-icon-{{ team.idx }}').style.color='#ffffff';"
+                                   title="클릭하여 메모 수정 (바깥 클릭 시 자동 저장)">{{ team.comment or '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="team-footer">
+                    <div style="font-size:0.8rem;" class="folder-link-container">
+                        {% if team.subfolder_id %}
+                            <a href="https://drive.google.com/drive/folders/{{ team.subfolder_id }}" target="_blank" class="folder-link" style="display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 500; color: #60a5fa;" title="현재 감지 대상 하위 날짜 폴더 열기">
+                                <i data-lucide="folder-open" style="width:12px;height:12px;color: #60a5fa;"></i>
+                                <span style="color: #60a5fa;">폴더 보기</span>
+                            </a>
+                        {% elif team.root_folder_id %}
+                            <a href="https://drive.google.com/drive/folders/{{ team.root_folder_id }}" target="_blank" class="folder-link" style="display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 500; color: #60a5fa;" title="상위 폴더 열기 (감지 폴더 미생성)">
+                                <i data-lucide="folder" style="width:12px;height:12px;color: #60a5fa;"></i>
+                                <span style="color: #60a5fa;">폴더 보기</span>
+                            </a>
+                        {% endif %}
+                    </div>
+                    {% if team.file_url and team.file_url != "#" %}
+                        <a href="{{ team.file_url }}" target="_blank" class="view-link file-link file-shortcut-link">
+                            <span>바로가기</span>
+                            <i data-lucide="external-link" style="width:12px;height:12px;"></i>
+                        </a>
+                    {% else %}
+                        <a href="#" target="_blank" class="view-link file-link file-shortcut-link view-link-disabled">
+                            <span>바로가기</span>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Unified Settings Modal -->
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>
+                    <i data-lucide="settings" style="color: var(--primary);"></i>
+                    시스템 설정
+                </h2>
+                <button class="modal-close" onclick="closeSettingsModal()">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <form id="settings-form" action="/save-settings" method="post" onsubmit="handleSettingsFormSubmit(event)">
+                <div class="settings-tabs-container">
+                    <!-- Sidebar Tabs -->
+                    <div class="settings-sidebar">
+                        <button type="button" class="settings-tab-btn active" onclick="switchSettingsTab(event, 'tab-folder')">
+                            <i data-lucide="folder" style="width:16px;height:16px;"></i>
+                            발표 자료 폴더
+                        </button>
+
+                        <button type="button" class="settings-tab-btn" onclick="switchSettingsTab(event, 'tab-teams')">
+                            <i data-lucide="users" style="width:16px;height:16px;"></i>
+                            팀 설정
+                        </button>
+                        <button type="button" class="settings-tab-btn" onclick="switchSettingsTab(event, 'tab-account')">
+                            <i data-lucide="user-cog" style="width:16px;height:16px;"></i>
+                            계정 설정
+                        </button>
+                        <button type="button" class="settings-tab-btn" onclick="switchSettingsTab(event, 'tab-export')">
+                            <i data-lucide="download" style="width:16px;height:16px;"></i>
+                            데이터 내보내기
+                        </button>
+                        <button type="button" class="settings-tab-btn" onclick="switchSettingsTab(event, 'tab-guide')">
+                            <i data-lucide="help-circle" style="width:16px;height:16px;"></i>
+                            이용 방법
+                        </button>
+                        <button type="button" class="settings-tab-btn" onclick="switchSettingsTab(event, 'tab-server-status')">
+                            <i data-lucide="activity" style="width:16px;height:16px;"></i>
+                            서버 상태
+                        </button>
+                        <div style="flex: 1; min-height: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.06); margin: 0.5rem 0;"></div>
+                        <button type="button" class="settings-tab-btn text-red" onclick="location.href='/logout'">
+                            <i data-lucide="log-out" style="width:16px;height:16px;"></i>
+                            로그아웃
+                        </button>
+                    </div>
+                    
+                    <!-- Content Area -->
+                    <div class="settings-content-container">
+                        <!-- Tab 1: 발표 자료 폴더 -->
+                        <div id="tab-folder" class="settings-tab-pane active">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">발표 자료 폴더 설정</h3>
+                            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.6;">
+                                현재 제출 현황을 감지할 구글 드라이브 내 대상 폴더명을 선택합니다.
+                            </p>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                                <div class="form-group">
+                                    <label style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">구글 드라이브 폴더 선택</label>
+                                    <select id="folder-label-global" name="active_folder_label" class="form-control" style="cursor: pointer; width: 100%;">
+                                        {% if unique_folders %}
+                                            <option value="" disabled {% if not folder_label %}selected{% endif %}>-- 감지 폴더 선택 --</option>
+                                            {% for folder in unique_folders %}
+                                            <option value="{{ folder }}" {% if folder == folder_label %}selected{% endif %}>{{ folder }}</option>
+                                            {% endfor %}
+                                        {% else %}
+                                            <option value="" disabled selected>불러온 폴더가 없습니다</option>
+                                        {% endif %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                        <!-- Tab 4: 팀 설정 -->
+                        <div id="tab-teams" class="settings-tab-pane">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">조별 매칭 및 팀원 설정</h3>
+                            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.6;">
+                                조별 이름, 팀 구성원, 발표 주제 및 구글 드라이브 내 상위 폴더 고유 ID 문자열을 설정합니다.
+                            </p>
+                            
+                            <div class="settings-grid" style="max-height: 50vh; overflow-y: auto; padding-right: 0.5rem;">
+                                {% for team in config_teams %}
+                                <div class="form-group-row">
+                                    <div class="form-group">
+                                        <label for="name-{{ team.idx }}">조 이름</label>
+                                        <input type="text" id="name-{{ team.idx }}" name="name_{{ team.idx }}" value="{{ team.team }}" class="form-control" placeholder="예) 팀1">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="member-{{ team.idx }}">팀원 이름</label>
+                                        <input type="text" id="member-{{ team.idx }}" name="member_{{ team.idx }}" value="{{ team.member_name }}" class="form-control" placeholder="예) 홍길동, 김철수">
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label for="topic-{{ team.idx }}">발표 주제</label>
+                                        <input type="text" id="topic-{{ team.idx }}" name="topic_{{ team.idx }}" value="{{ team.topic or '' }}" class="form-control" placeholder="예) 발표용 주제 정보 입력">
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label for="root-folder-{{ team.idx }}">상위 구글 드라이브 폴더 ID</label>
+                                        <input type="text" id="root-folder-{{ team.idx }}" name="root_folder_{{ team.idx }}" value="{{ team.root_folder_id }}" class="form-control" placeholder="상위 Google Drive 폴더 고유 ID">
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Tab 5: 계정 설정 -->
+                        <div id="tab-account" class="settings-tab-pane">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">계정 비밀번호 변경</h3>
+                            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.6;">
+                                관리자 페이지 접근 비밀번호를 즉시 변경할 수 있습니다.
+                            </p>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 1.25rem; max-width: 400px;">
+                                <div class="form-group">
+                                    <label style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">관리자 계정명</label>
+                                    <input type="text" value="admin" class="form-control" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label for="settings-old-pw" style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">현재 비밀번호</label>
+                                    <div style="position: relative; width: 100%;">
+                                        <input type="password" id="settings-old-pw" class="form-control" placeholder="현재 비밀번호 입력" style="padding-right: 2.5rem;">
+                                        <button type="button" aria-label="비밀번호 표시" aria-pressed="false" onclick="togglePasswordVisibility('settings-old-pw', this)" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: none; border: none; padding: 0;">
+                                            <i data-lucide="eye" style="width: 16px; height: 16px;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="settings-new-pw" style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">새 비밀번호</label>
+                                    <div style="position: relative; width: 100%;">
+                                        <input type="password" id="settings-new-pw" class="form-control" placeholder="새 비밀번호 입력" style="padding-right: 2.5rem;">
+                                        <button type="button" aria-label="비밀번호 표시" aria-pressed="false" onclick="togglePasswordVisibility('settings-new-pw', this)" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: none; border: none; padding: 0;">
+                                            <i data-lucide="eye" style="width: 16px; height: 16px;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- Tab: 데이터 내보내기 -->
+                        <div id="tab-export" class="settings-tab-pane">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">발표 및 제출 데이터 내보내기</h3>
+                            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.6;">
+                                현재 저장된 조별 발표 및 파일 제출 데이터를 로컬 PC 파일로 즉시 다운로드할 수 있습니다.
+                                <br><span style="color: #60a5fa; font-weight: 600;">※ Excel(.xlsx) 파일 다운로드 시 각 감지 폴더별로 별도의 탭(워크시트)으로 분류되어 저장됩니다.</span>
+                            </p>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 1.25rem; max-width: 500px;">
+                                <div class="form-group">
+                                    <label style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">파일 형식</label>
+                                    <div style="display: flex; gap: 1.5rem; align-items: center; margin-top: 0.25rem;">
+                                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: #cbd5e1; font-size: 0.9rem;">
+                                            <input type="radio" name="export_format" value="xlsx" checked style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);">
+                                            Excel (.xlsx)
+                                        </label>
+                                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: #cbd5e1; font-size: 0.9rem;">
+                                            <input type="radio" name="export_format" value="csv" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);">
+                                            CSV (.csv)
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem;">다운로드 범위</label>
+                                    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem;">
+                                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: #cbd5e1; font-size: 0.9rem;">
+                                            <input type="radio" name="export_scope" value="all" checked style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleExportFolderSelect()">
+                                            전체 폴더 통합 다운로드
+                                        </label>
+                                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: #cbd5e1; font-size: 0.9rem;">
+                                            <input type="radio" name="export_scope" value="folder" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleExportFolderSelect()">
+                                            특정 감지 폴더만 선택 다운로드
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group" id="export-folder-select-group" style="display: none; margin-top: -0.5rem; padding-left: 1.5rem;">
+                                    <label for="export-folder-label" style="font-weight: 700; color: #cbd5e1; margin-bottom: 0.4rem; font-size: 0.85rem;">대상 폴더 선택</label>
+                                    <select id="export-folder-label" class="form-control" style="cursor: pointer; width: 100%;">
+                                        {% if unique_folders %}
+                                            {% for folder in unique_folders %}
+                                            <option value="{{ folder }}">{{ folder }}</option>
+                                            {% endfor %}
+                                        {% else %}
+                                            <option value="" disabled selected>불러온 폴더가 없습니다</option>
+                                        {% endif %}
+                                    </select>
+                                </div>
+                                
+                                <div style="margin-top: 0.75rem;">
+                                    <button type="button" class="btn btn-primary" onclick="triggerDataExport()" style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; padding: 0.6rem 1.25rem; border-radius: 8px;">
+                                        <i data-lucide="download" style="width: 16px; height: 16px;"></i>
+                                        다운로드 시작
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 6: 이용 방법 -->
+                        <div id="tab-guide" class="settings-tab-pane">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">이용 방법 및 시스템 정보</h3>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 1rem; font-size: 0.9rem; line-height: 1.7; color: #cbd5e1;">
+                                <!-- 제출 상태 가이드라인 (학생 모달과 동일) -->
+                                <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                                    <div style="font-weight: 700; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                                        <i data-lucide="help-circle" style="color: var(--primary); width: 18px; height: 18px;"></i>
+                                        제출 가이드라인 (상태별 색상)
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <span class="status-chip chip-green">제출 완료</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">PPT, PDF, 한글(HWP/HWPX) 등 파일 안에서 '감사합니다' 등 종료 문구가 확인되면 제출 완료로 표시됩니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <span class="status-chip chip-teal">확인 중</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">대표 파일 지정 또는 자동(Auto) 변경 시, 다음 확인 스캔이 돌기 전까지 일시적으로 대기하는 임시 상태입니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <span class="status-chip chip-amber">중복 제출</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">한 조 폴더 안에 파일이 2개 이상 감지된 경우입니다. 관리자가 대표 파일을 지정할 수 있습니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <span class="status-chip chip-blue">확인 필요</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">이미지형 문서, 텍스트 추출 불가 파일, 보안 파일 등 자동 판별이 어려운 경우입니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <span class="status-chip chip-orange">미완성</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">파일은 있으나 마지막 페이지/슬라이드에서 종료 문구가 확인되지 않은 경우입니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                            <span class="status-chip chip-red">미제출</span>
+                                            <p style="color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">지정된 조 폴더가 비어 있거나 날짜 폴더가 아직 생성되지 않은 경우입니다.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 관리자 시스템 이용 방법 -->
+                                <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                                    <div style="font-weight: 700; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                                        <i data-lucide="settings" style="color: var(--primary); width: 18px; height: 18px;"></i>
+                                        시스템 관리 가이드
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">발표 자료 폴더</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">현재 제출 현황을 확인할 Google Drive 폴더입니다. 학생 화면에는 이 폴더명이 표시됩니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">최근 확인 시간</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">최근 확인 시간은 시스템이 마지막으로 Google Drive 제출 현황을 확인한 시간입니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">자동 확인 (60초 주기)</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">시스템은 60초마다 구글 드라이브 폴더의 파일 제출 현황을 자동으로 감지하여 갱신합니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">실시간 메모 & 대표 파일 지정</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">메모 및 조별 대표 파일 수동 지정 시 구글 드라이브 API 스캔 없이 캐시 기반으로 즉시 관리자 화면에 실시간 WebSocket 동기화됩니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 0.75rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">발표 완료 상태 체크 (원클릭 토글)</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">각 조별 카드 우측 상단에 위치한 <strong>[발표: 대기/완료]</strong> 마이크 배지를 마우스로 클릭하면 발표 상태가 즉시 토글되어 서버에 안전하게 기록됩니다. 실시간 웹소켓 연동으로 다른 관리자 화면에도 즉각 동기화됩니다.</p>
+                                        </div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                            <div style="color: #60a5fa; font-weight: 700; font-size: 0.95rem;">데이터 내보내기</div>
+                                            <p style="font-size: 0.88rem; line-height: 1.6;">데이터 내보내기 탭에서 조별 발표 주제, 제출 상태, 발표 여부, 파일명, 메모 등을 다운로드할 수 있습니다.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 7: 서버 상태 (실시간 모니터링) -->
+                        <div id="tab-server-status" class="settings-tab-pane">
+                            <h3 style="margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.5rem; color: #fff;">실시간 서버 리소스 상태</h3>
+                            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.6;">
+                                본 정보는 시스템 내부 상태 모니터링 값이며, 구글 드라이브 API 호출 수와 무관합니다.
+                            </p>
+                            
+                            <div class="server-status-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-bottom: 1.5rem;">
+                                <!-- CPU Card -->
+                                <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span style="font-weight: 700; color: #cbd5e1; font-size: 0.9rem; display: flex; align-items: center; gap: 0.35rem;">
+                                            <i data-lucide="cpu" style="width:16px;height:16px;color:var(--primary);"></i>
+                                            CPU 사용률
+                                        </span>
+                                        <span id="server-cpu-badge" class="badge badge-static badge-green">0%</span>
+                                    </div>
+                                    <div style="background: rgba(255,255,255,0.08); height: 8px; border-radius: 4px; overflow: hidden;">
+                                        <div id="server-cpu-bar" style="background: var(--primary); height: 100%; width: 0%; transition: width 0.3s ease;"></div>
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; justify-content: flex-end;">
+                                        <span>코어 수: <span id="server-cpu-cores">-</span></span>
+                                    </div>
+                                </div>
+                                
+                                <!-- RAM Card -->
+                                <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span style="font-weight: 700; color: #cbd5e1; font-size: 0.9rem; display: flex; align-items: center; gap: 0.35rem;">
+                                            <i data-lucide="database" style="width:16px;height:16px;color:var(--status-amber);"></i>
+                                            RAM 사용률
+                                        </span>
+                                        <span id="server-ram-badge" class="badge badge-static badge-green">0%</span>
+                                    </div>
+                                    <div style="background: rgba(255,255,255,0.08); height: 8px; border-radius: 4px; overflow: hidden;">
+                                        <div id="server-ram-bar" style="background: var(--status-amber); height: 100%; width: 0%; transition: width 0.3s ease;"></div>
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                                        <span>사용 중: <span id="server-ram-used">0 GB</span></span>
+                                        <span>총 용량: <span id="server-ram-total">0 GB</span></span>
+                                    </div>
+                                </div>
+
+                                <!-- Disk Card -->
+                                <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; grid-column: span 2;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span style="font-weight: 700; color: #cbd5e1; font-size: 0.9rem; display: flex; align-items: center; gap: 0.35rem;">
+                                            <i data-lucide="hard-drive" style="width:16px;height:16px;color:var(--status-green);"></i>
+                                            디스크 사용률
+                                        </span>
+                                        <span id="server-disk-badge" class="badge badge-static badge-green">0%</span>
+                                    </div>
+                                    <div style="background: rgba(255,255,255,0.08); height: 8px; border-radius: 4px; overflow: hidden;">
+                                        <div id="server-disk-bar" style="background: var(--status-green); height: 100%; width: 0%; transition: width 0.3s ease;"></div>
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted); display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;">
+                                        <span style="text-align: left;">사용 중: <span id="server-disk-used">0 GB</span></span>
+                                        <span>남은 용량: <span id="server-disk-free">0 GB</span></span>
+                                        <span style="text-align: right;">총 용량: <span id="server-disk-total">0 GB</span></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- System Info List -->
+                            <div style="background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.04); border-radius: 12px; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.6rem;">
+                                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 0.5rem;">
+                                    <span style="color: var(--text-muted);">서버 현재 시간</span>
+                                    <span id="server-time-text" style="font-weight: 600; color: #fff;">-</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 0.5rem;">
+                                    <span style="color: var(--text-muted);">서버 업타임</span>
+                                    <span id="server-uptime-text" style="font-weight: 600; color: #fff;">-</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 0.5rem;">
+                                    <span style="color: var(--text-muted);">프로세스 ID (PID)</span>
+                                    <span id="server-pid-text" style="font-weight: 600; color: #fff;">-</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                                    <span style="color: var(--text-muted);">프로세스 메모리 점유</span>
+                                    <span id="server-proc-mem-text" style="font-weight: 600; color: #fff;">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeSettingsModal()">취소</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i data-lucide="save"></i>
+                        설정 저장
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- File List Modal -->
+    <div class="modal-overlay" id="file-list-modal">
+        <div class="modal-container" style="max-width: 650px; height: auto; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;">
+            <div class="modal-header">
+                <h2 id="file-list-modal-title">
+                    <i data-lucide="files" style="color: var(--primary);"></i>
+                    제출 파일 목록
+                </h2>
+                <button class="modal-close" onclick="closeFileListModal()">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body" id="file-list-modal-body" style="flex: 1; overflow-y: auto; padding: 1.25rem 1.5rem; min-height: 0;">
+                <!-- JS가 채워넣음 -->
+            </div>
+            <div class="modal-footer" style="padding: 1rem 1.5rem; flex-shrink: 0; background: rgba(255,255,255,0.02); border-top: 1px solid rgba(255,255,255,0.06);">
+                <button type="button" class="btn btn-secondary" onclick="closeFileListModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Override Modal -->
+    <div class="modal-overlay" id="status-override-modal">
+        <div class="modal-container" style="max-width: 420px; height: auto;">
+            <div class="modal-header">
+                <h2 id="status-override-modal-title">
+                    <i data-lucide="edit-3" style="color: var(--primary);"></i>
+                    상태 직접 지정
+                </h2>
+                <button class="modal-close" onclick="closeStatusOverrideModal()">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body" style="padding: 1.5rem 2rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                <p id="status-override-modal-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem; line-height: 1.5;">
+                    수동 지정 상태는 스캔 결과보다 우선하여 대시보드에 상시 노출됩니다.
+                </p>
+                
+                <button type="button" onclick="saveOverrideStatus('auto')" style="text-align: left; padding: 0.75rem 1rem; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 700; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='rgba(255,255,255,0.03)'">
+                    <span>자동 (Auto - 감지상태 복구)</span>
+                    <i data-lucide="refresh-cw" style="width: 15px; height: 15px; color: #60a5fa;"></i>
+                </button>
+                
+                <button type="button" onclick="saveOverrideStatus('제출 완료')" style="text-align: left; padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; color: #34d399; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 700; transition: background 0.2s;" onmouseover="this.style.background='rgba(16, 185, 129, 0.08)'" onmouseout="this.style.background='rgba(16, 185, 129, 0.05)'">
+                    <span>제출 완료</span>
+                    <i data-lucide="check-circle" style="width: 15px; height: 15px; color: #34d399;"></i>
+                </button>
+                
+                <button type="button" onclick="saveOverrideStatus('미완성')" style="text-align: left; padding: 0.75rem 1rem; background: rgba(249, 115, 22, 0.05); border: 1px solid rgba(249, 115, 22, 0.2); border-radius: 8px; color: #fb923c; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 700; transition: background 0.2s;" onmouseover="this.style.background='rgba(249, 115, 22, 0.08)'" onmouseout="this.style.background='rgba(249, 115, 22, 0.05)'">
+                    <span>미완성</span>
+                    <i data-lucide="clock" style="width: 15px; height: 15px; color: #fb923c;"></i>
+                </button>
+                
+                <button type="button" onclick="saveOverrideStatus('확인 필요')" style="text-align: left; padding: 0.75rem 1rem; background: rgba(20, 184, 166, 0.05); border: 1px solid rgba(20, 184, 166, 0.2); border-radius: 8px; color: #2dd4bf; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 700; transition: background 0.2s;" onmouseover="this.style.background='rgba(20, 184, 166, 0.08)'" onmouseout="this.style.background='rgba(20, 184, 166, 0.05)'">
+                    <span>확인 필요</span>
+                    <i data-lucide="eye" style="width: 15px; height: 15px; color: #2dd4bf;"></i>
+                </button>
+                
+                <button type="button" onclick="saveOverrideStatus('미제출')" style="text-align: left; padding: 0.75rem 1rem; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; color: #f87171; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 700; transition: background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.08)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.05)'">
+                    <span>미제출</span>
+                    <i data-lucide="x-circle" style="width: 15px; height: 15px; color: #f87171;"></i>
+                </button>
+            </div>
+            <div class="modal-footer" style="padding: 1rem 2rem;">
+                <button type="button" class="btn btn-secondary" onclick="closeStatusOverrideModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <script>
+        // (세션 검증 로직은 <head> 내의 단일 스크립트로 이관 완료하여 중복 제거됨)
+
+        const IS_ADMIN = true;
+        let isScannedByMe = false;
+        let ws;
+        let activeFileListTeamName = null;
+        let isReloadPending = false;
+        let OVERRIDE_TEAM_IDX = -1;
+        let currentFolder = "{{ folder_label }}";
+        let FOLDER_REFRESH_DISABLED = {};
+        
+        let cooldownTimer = null;
+        let remainingCooldownSeconds = parseInt('{{ remaining_seconds or 0 }}') || 60;
+        let IS_UPDATING_GLOBAL = {{ 'true' if is_updating else 'false' }};
+        let IS_STOPPED_GLOBAL = {% if folder_refresh_disabled.get(folder_label) %}true{% else %}false{% endif %};
+        let IS_ACTIVE_GLOBAL = true;
+
+        const TEAM_DATA = {
+            files: {
+                {% for team in teams %}
+                    "{{ team.team }}": {{ team.files_list | tojson | safe }},
+                {% endfor %}
+            },
+            info: {
+                {% for team in teams %}
+                    "{{ team.team }}": {
+                        "idx": {{ team.idx }},
+                        "selected_file_id": "{{ team.selected_file_id or '' }}",
+                        "status": "{{ team.status }}"
+                    },
+                {% endfor %}
+            }
+        };
+
+        let skipScanningNoticeForShortCycle = false;
+
+        function startCooldownTimer() {
+            if (cooldownTimer) clearInterval(cooldownTimer);
+            cooldownTimer = setInterval(tickCooldown, 1000);
+            updateCooldownUI();
+        }
+
+        function tickCooldown() {
+            if (IS_STOPPED_GLOBAL) return;
+
+            if (remainingCooldownSeconds > 0) {
+                remainingCooldownSeconds--;
+                updateCooldownUI();
+            } else {
+                remainingCooldownSeconds = 0;
+                updateCooldownUI();
+            }
+        }
+
+        function updateCooldownUI() {
+            const timerText = document.getElementById('cooldown-timer-text');
+            if (!timerText) return;
+
+            if (IS_STOPPED_GLOBAL) {
+                timerText.innerText = "업데이트 중지됨";
+                timerText.style.color = "var(--status-red)";
+                if (cooldownTimer) {
+                    clearInterval(cooldownTimer);
+                    cooldownTimer = null;
+                }
+                return;
+            }
+
+            // 5초 이하이거나 서버가 스캔 중일 때는 '확인 중...'으로 표시하여 flickering(깜빡임) 방지
+            if (IS_UPDATING_GLOBAL || remainingCooldownSeconds <= 5) {
+                timerText.innerText = "확인 중...";
+                timerText.style.color = "var(--status-red)";
+                return;
+            }
+
+            if (remainingCooldownSeconds > 0) {
+                timerText.innerText = `자동 갱신: ${remainingCooldownSeconds}초 후`;
+                timerText.style.color = "var(--status-blue)";
+            } else {
+                timerText.innerText = "확인 중...";
+                timerText.style.color = "var(--status-red)";
+            }
+        }
+
+        // --- WebSocket Connection ---
+        function connect() {
+            const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const host = window.location.host;
+            ws = new WebSocket(`${proto}//${host}/ws?role=admin`);
+
+            ws.onopen = () => {
+                console.log("WebSocket connected.");
+                // Immediately request time sync when WebSocket connects
+                ws.send(JSON.stringify({ action: "sync_time" }));
+                
+                // Initialize the connection's folder filter to the current folder
+                if (currentFolder && ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ action: "select_folder", folder: currentFolder }));
+                }
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'dashboard_update') {
+                    console.log("Dashboard update received.");
+                    
+                    if (isScannedByMe && !data.is_updating) {
+                        isScannedByMe = false;
+                        const loadingOverlay = document.getElementById('loading-overlay');
+                        if (loadingOverlay) loadingOverlay.style.display = 'none';
+                    }
+                    
+                    updateDashboard(data);
+                } else if (data.type === 'time_sync') {
+                    if (typeof data.remaining_seconds !== 'undefined') {
+                        const newSec = parseInt(data.remaining_seconds) || 0;
+                        if (newSec < 20 && remainingCooldownSeconds >= 20) {
+                            skipScanningNoticeForShortCycle = true;
+                        }
+                        remainingCooldownSeconds = newSec;
+                    }
+                    if (typeof data.is_updating !== 'undefined') {
+                        IS_UPDATING_GLOBAL = Boolean(data.is_updating);
+                    }
+                    updateCooldownUI();
+                } else if (data.type === 'reload_page') {
+                    const isSettingsOpen = document.getElementById('settings-modal').classList.contains('active');
+                    const isFileListOpen = document.getElementById('file-list-modal').classList.contains('active');
+                    const isStatusOverrideOpen = document.getElementById('status-override-modal').classList.contains('active');
+                    
+                    if (isSettingsOpen || isFileListOpen || isStatusOverrideOpen) {
+                        console.log("A modal is open. Deferring reload.");
+                        isReloadPending = true;
+                    } else {
+                        window.location.reload();
+                    }
+                }
+            };
+
+            ws.onclose = () => {
+                console.log("WebSocket disconnected. Retrying in 2 seconds.");
+                setTimeout(connect, 2000);
+            };
+
+            ws.onerror = (err) => {
+                console.error("WebSocket error:", err);
+                ws.close();
+            };
+        }
+
+        // --- Manual Refresh ---
+        async function requestRefresh(force = false) {
+            if (IS_STOPPED_GLOBAL) return;
+
+            const btn = document.getElementById('btn-manual-refresh');
+            const icon = document.getElementById('refresh-icon');
+
+            if (btn) btn.disabled = true;
+            if (icon) icon.classList.add('animate-spin');
+            isScannedByMe = true;
+            IS_UPDATING_GLOBAL = true;
+            updateCooldownUI();
+
+            try {
+                const formData = new FormData();
+                if (force) {
+                    formData.append('force', 'true');
+                }
+                formData.append('folder_label', currentFolder);
+                const response = await fetch('/refresh', { 
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                
+                if (response.status === 429) {
+                    console.log("Rate limited, adjusting seconds.");
+                    if (typeof result.remaining_seconds !== 'undefined') {
+                        remainingCooldownSeconds = parseInt(result.remaining_seconds) || 10;
+                    } else {
+                        remainingCooldownSeconds = 10;
+                    }
+                    isScannedByMe = false;
+                } else if (response.status === 400) {
+                    console.warn('Refresh 400:', result.message);
+                    remainingCooldownSeconds = 60;
+                    isScannedByMe = false;
+                } else if (result.status !== 'success') {
+                    console.warn('Refresh failed:', result.message || 'Unknown error');
+                    remainingCooldownSeconds = 60;
+                    isScannedByMe = false;
+                } else {
+                    remainingCooldownSeconds = 60;
+                }
+            } catch (error) {
+                console.error('Refresh request failed:', error);
+                remainingCooldownSeconds = 60;
+                isScannedByMe = false;
+            } finally {
+                IS_UPDATING_GLOBAL = false;
+                startCooldownTimer();
+                if (!isScannedByMe) {
+                    if (btn) btn.disabled = false;
+                    if (icon) icon.classList.remove('animate-spin');
+                }
+            }
+        }
+
+        // --- Dashboard UI Sync ---
+        function updateDashboard(data) {
+            const loadingOverlay = document.getElementById('loading-overlay');
+            if (loadingOverlay) {
+                if (data.is_updating && isScannedByMe) {
+                    loadingOverlay.style.display = 'flex';
+                } else {
+                    loadingOverlay.style.display = 'none';
+                }
+            }
+
+            currentFolder = data.folder_label;
+            
+            const activeFolderEl = document.getElementById('info-active-folder');
+            if (activeFolderEl) {
+                activeFolderEl.innerText = data.folder_label || '설정 필요';
+            }
+            
+            // 설정 모달 내 드롭다운 갱신
+            const globalSelect = document.getElementById('folder-label-global');
+            if (globalSelect && data.unique_folders) {
+                const currentVal = globalSelect.value;
+                globalSelect.innerHTML = '';
+                if (data.unique_folders.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.text = '불러온 폴더가 없습니다';
+                    opt.disabled = true;
+                    opt.selected = true;
+                    globalSelect.appendChild(opt);
+                } else {
+                    data.unique_folders.forEach(folder => {
+                        const opt = document.createElement('option');
+                        opt.value = folder;
+                        opt.text = folder;
+                        globalSelect.appendChild(opt);
+                    });
+                    if (isSettingsModified && currentVal && data.unique_folders.includes(currentVal)) {
+                        globalSelect.value = currentVal;
+                    } else if (currentFolder && data.unique_folders.includes(currentFolder)) {
+                        globalSelect.value = currentFolder;
+                    } else {
+                        globalSelect.value = data.active_folder_label || data.folder_label;
+                    }
+                }
+            }
+
+            // 내보내기 탭 내 폴더 드롭다운 갱신
+            const exportSelect = document.getElementById('export-folder-label');
+            if (exportSelect && data.unique_folders) {
+                const currentExportVal = exportSelect.value;
+                exportSelect.innerHTML = '';
+                if (data.unique_folders.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.text = '불러온 폴더가 없습니다';
+                    opt.disabled = true;
+                    opt.selected = true;
+                    exportSelect.appendChild(opt);
+                } else {
+                    data.unique_folders.forEach(folder => {
+                        const opt = document.createElement('option');
+                        opt.value = folder;
+                        opt.text = folder;
+                        exportSelect.appendChild(opt);
+                    });
+                    if (currentExportVal && data.unique_folders.includes(currentExportVal)) {
+                        exportSelect.value = currentExportVal;
+                    } else {
+                        exportSelect.value = data.active_folder_label || data.folder_label || '';
+                    }
+                }
+            }
+            
+            const lastCheckedEl = document.getElementById('info-last-checked');
+            if (lastCheckedEl) {
+                lastCheckedEl.innerText = data.last_checked_at || '아직 확인 전';
+            }
+            
+            const isActive = data.folder_label === data.active_folder_label;
+            const isStopped = !!data.folder_refresh_disabled[data.folder_label];
+            
+            const nextCheckedEl = document.getElementById('info-next-checked');
+            if (nextCheckedEl) {
+                if (!isActive || isStopped || !data.auto_refresh_enabled || !data.next_scheduled_check_at || data.next_scheduled_check_at === '아직 확인 전' || data.next_scheduled_check_at === '스케줄 없음' || data.next_scheduled_check_at === '사용 안 함' || data.next_scheduled_check_at === '자동 확인 대상이 아닙니다') {
+                    nextCheckedEl.innerText = '-';
+                } else {
+                    nextCheckedEl.innerText = data.next_scheduled_check_at;
+                }
+            }
+            
+            const intervalEl = document.getElementById('info-refresh-interval');
+            if (intervalEl) {
+                const intervalText = data.auto_refresh_enabled ? `${data.auto_refresh_interval_hours}시간` : '사용 안 함';
+                intervalEl.innerText = intervalText;
+            }
+
+            // FOLDER_SELECT_ADMIN 카드는 상단에서 지웠으므로 skip 또는 elements가 존재할 때만 갱신
+            const selectEl = document.getElementById('folder-select-admin');
+            if (selectEl && data.folder_label) {
+                selectEl.value = data.folder_label;
+            }
+
+            const statusBadge = document.getElementById('info-update-status');
+            if (statusBadge) {
+                if (data.is_updating) {
+                    statusBadge.className = 'badge badge-static badge-blue';
+                    statusBadge.innerText = '확인 중';
+                } else if (isStopped) {
+                    statusBadge.className = 'badge badge-static badge-red';
+                    statusBadge.innerText = '업데이트 중지됨';
+                } else {
+                    statusBadge.className = 'badge badge-static badge-green';
+                    statusBadge.innerText = '자동 확인 중';
+                }
+            }
+
+            IS_UPDATING_GLOBAL = data.is_updating;
+            IS_STOPPED_GLOBAL = isStopped;
+            IS_ACTIVE_GLOBAL = isActive;
+            
+            if (typeof data.remaining_seconds !== 'undefined') {
+                const newSec = parseInt(data.remaining_seconds) || 0;
+                if (Math.abs(remainingCooldownSeconds - newSec) > 2) {
+                    if (newSec < 20 && remainingCooldownSeconds >= 20) {
+                        skipScanningNoticeForShortCycle = true;
+                    }
+                    remainingCooldownSeconds = newSec;
+                }
+            }
+            startCooldownTimer();
+
+            const refreshBtn = document.getElementById('btn-manual-refresh');
+            const refreshIcon = document.getElementById('refresh-icon');
+            if (refreshBtn) {
+                if (data.is_updating && refreshIcon) {
+                    refreshIcon.classList.add('animate-spin');
+                } else if (!data.is_updating && refreshIcon) {
+                    refreshIcon.classList.remove('animate-spin');
+                }
+            }
+
+            FOLDER_REFRESH_DISABLED = data.folder_refresh_disabled || {};
+            document.getElementById('hidden-folder-refresh-disabled').value = JSON.stringify(FOLDER_REFRESH_DISABLED);
+            renderStopUpdateFolders(data.unique_folders, FOLDER_REFRESH_DISABLED);
+
+            if (!Array.isArray(data.teams)) return;
+
+            data.teams.forEach(team => {
+                TEAM_DATA.files[team.team] = team.files_list;
+                TEAM_DATA.info[team.team] = {
+                    idx: team.idx,
+                    selected_file_id: team.selected_file_id || "",
+                    status: team.status
+                };
+            });
+
+            data.teams.forEach(team => {
+                const card = document.querySelector(`.team-card[data-idx="${team.idx}"]`);
+                if (!card) return;
+
+                const teamNameEl = card.querySelector('.team-name');
+                if (teamNameEl) {
+                    teamNameEl.innerText = team.team;
+                    teamNameEl.title = team.team;
+                }
+
+                card.setAttribute('data-status', team.status);
+                card.className = `team-card team-card-${getStatusClassSuffix(team.status)}`;
+                
+                const badge = card.querySelector('.badge');
+                if (badge) {
+                    badge.className = `badge badge-${getStatusClassSuffix(team.status)}`;
+                    badge.innerHTML = `<i data-lucide="${getStatusIcon(team.status)}" style="width:12px;height:12px;"></i> ${team.status}`;
+                    badge.setAttribute('onclick', `openStatusOverrideModal(${team.idx}, '${team.team.replace(/'/g, "\\'")}', '${team.status}')`);
+                }
+                
+                const presBadge = card.querySelector('.presentation-badge');
+                if (presBadge && typeof team.presentation_status !== 'undefined') {
+                    const isDone = team.presentation_status === '완료';
+                    presBadge.className = `badge ${isDone ? 'badge-green' : 'badge-gray'} presentation-badge`;
+                    presBadge.innerHTML = `<i data-lucide="mic" style="width:12px;height:12px;"></i> 발표: ${team.presentation_status}`;
+                    presBadge.setAttribute('onclick', `togglePresentationStatus(${team.idx})`);
+                }
+                
+                const modeLabel = card.querySelector('.status-mode-label');
+                if(modeLabel) modeLabel.innerText = team.override_status ? '[수동 지정]' : '[자동 감지]';
+
+                const memberNameContainer = card.querySelector('.member-name-container');
+                const memberNameText = card.querySelector('.member-name-text');
+                if (memberNameContainer && memberNameText) {
+                    if (team.member_name) {
+                        memberNameText.innerText = team.member_name;
+                        memberNameContainer.title = team.member_name;
+                        memberNameContainer.style.display = 'flex';
+                    } else {
+                        memberNameContainer.style.display = 'none';
+                    }
+                }
+
+                const topicContainer = card.querySelector('.team-topic-container');
+                const topicText = card.querySelector('.team-topic-text');
+                if (topicContainer && topicText) {
+                    if (team.topic) {
+                        topicText.innerText = '주제: ' + team.topic;
+                        topicContainer.title = team.topic;
+                        topicContainer.style.display = 'flex';
+                        topicContainer.style.opacity = '1';
+                    } else {
+                        topicContainer.style.display = 'none';
+                    }
+                }
+                
+                const fileInfo = card.querySelector('.file-info');
+                if (fileInfo) {
+                    const isErrorFile = team.file_name && (team.file_name.includes('생성되지 않음') || team.file_name.includes('설정 탭에서') || team.file_name.includes('credentials.json'));
+                    const hasFiles = true;
+                    if (hasFiles && !isErrorFile) {
+                        fileInfo.setAttribute('onclick', `openFileListModal('${team.team.replace(/'/g, "\\'")}')`);
+                        fileInfo.style.cursor = 'pointer';
+                        fileInfo.style.padding = '0.4rem';
+                        fileInfo.style.borderRadius = '8px';
+                        fileInfo.title = team.status === "중복 제출" ? '클릭하여 대표 파일 지정' : '클릭하여 제출 파일 목록 보기';
+                        fileInfo.onmouseover = function() { this.style.background = 'rgba(255,255,255,0.04)'; };
+                        fileInfo.onmouseout = function() { this.style.background = 'transparent'; };
+                    } else {
+                        fileInfo.removeAttribute('onclick');
+                        fileInfo.style.cursor = 'default';
+                        fileInfo.style.padding = '0.4rem';
+                        fileInfo.removeAttribute('title');
+                        fileInfo.style.background = 'transparent';
+                        fileInfo.onmouseover = null;
+                        fileInfo.onmouseout = null;
+                    }
+
+                    const fileIcon = fileInfo.querySelector('.file-icon');
+                    if (fileIcon) {
+                        fileIcon.innerHTML = `<i data-lucide="${getFileIcon(team.status)}" style="color: ${getFileIconColor(team.status)}; width: 16px; height: 16px;"></i>`;
+                    }
+
+                    const fileNameEl = fileInfo.querySelector('.file-name');
+                    if (fileNameEl) {
+                        fileNameEl.innerText = team.file_name;
+                        fileNameEl.title = team.file_name;
+                        if (team.status === "제출 완료") {
+                            fileNameEl.className = 'file-name';
+                            fileNameEl.style.color = '';
+                            fileNameEl.style.fontWeight = '';
+                        } else if (team.status === "확인 중") {
+                            fileNameEl.className = 'file-name';
+                            fileNameEl.style.color = 'var(--status-teal)';
+                            fileNameEl.style.fontWeight = '600';
+                        } else if (team.status === "중복 제출") {
+                            fileNameEl.className = 'file-name placeholder';
+                            fileNameEl.style.color = '#fbbf24';
+                            fileNameEl.style.fontWeight = '600';
+                        } else if (team.status === "미완성") {
+                            fileNameEl.className = 'file-name';
+                            fileNameEl.style.color = '#fb923c';
+                            fileNameEl.style.fontWeight = '600';
+                        } else if (team.status === "확인 필요") {
+                            fileNameEl.className = 'file-name';
+                            fileNameEl.style.color = '#38bdf8';
+                            fileNameEl.style.fontWeight = '600';
+                        } else {
+                            fileNameEl.className = 'file-name placeholder';
+                            fileNameEl.style.color = '';
+                            fileNameEl.style.fontWeight = '';
+                        }
+                    }
+                }
+
+                const metaContainer = card.querySelector('.file-meta-container');
+                if (metaContainer) {
+                    const showMeta = ['제출 완료', '확인 중', '중복 제출', '미완성', '확인 필요'].includes(team.status);
+                    metaContainer.style.display = showMeta ? 'block' : 'none';
+                    if (showMeta) {
+                        const rows = metaContainer.querySelectorAll('.file-meta-row');
+                        if (rows.length >= 3) {
+                            rows[0].querySelector('.meta-value').innerText = team.created_at || '-';
+                            rows[1].querySelector('.meta-value').innerText = team.updated_at || '-';
+                            rows[2].querySelector('.meta-value').innerText = team.modifier || '-';
+                        }
+                    }
+                }
+
+                const textarea = card.querySelector('textarea');
+                if (textarea && document.activeElement !== textarea) {
+                    textarea.value = team.comment || '';
+                    autoResizeTextarea(textarea);
+                    
+                    const commentIcon = card.querySelector(`#comment-icon-${team.idx}`);
+                    const commentColor = team.comment ? '#ffffff' : 'rgba(255,255,255,0.2)';
+                    if (commentIcon) commentIcon.style.color = commentColor;
+                    textarea.style.color = commentColor;
+                }
+
+                const folderLinkContainer = card.querySelector('.folder-link-container');
+                if (folderLinkContainer) {
+                    if (team.subfolder_id) {
+                        folderLinkContainer.innerHTML = `
+                            <a href="https://drive.google.com/drive/folders/${team.subfolder_id}" target="_blank" class="folder-link" style="display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 500; color: #60a5fa;" title="현재 감지 대상 하위 날짜 폴더 열기">
+                                <i data-lucide="folder-open" style="width:12px;height:12px;color: #60a5fa;"></i>
+                                <span style="color: #60a5fa;">폴더 보기</span>
+                            </a>
+                        `;
+                    } else if (team.root_folder_id) {
+                        folderLinkContainer.innerHTML = `
+                            <a href="https://drive.google.com/drive/folders/${team.root_folder_id}" target="_blank" class="folder-link" style="display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 500; color: #60a5fa;" title="상위 폴더 열기 (감지 폴더 미생성)">
+                                <i data-lucide="folder" style="width:12px;height:12px;color: #60a5fa;"></i>
+                                <span style="color: #60a5fa;">폴더 보기</span>
+                            </a>
+                        `;
+                    }
+                }
+
+                const fileShortcutLink = card.querySelector('.file-shortcut-link');
+                if (fileShortcutLink) {
+                    if (team.file_url && team.file_url !== '#') {
+                        fileShortcutLink.setAttribute('href', team.file_url);
+                        fileShortcutLink.className = 'view-link file-link file-shortcut-link';
+                        fileShortcutLink.innerHTML = `
+                            <span>바로가기</span>
+                            <i data-lucide="external-link" style="width:12px;height:12px;"></i>
+                        `;
+                    } else {
+                        fileShortcutLink.setAttribute('href', '#');
+                        fileShortcutLink.className = 'view-link file-link file-shortcut-link view-link-disabled';
+                        fileShortcutLink.innerHTML = `<span>바로가기</span>`;
+                    }
+                }
+            });
+
+            lucide.createIcons();
+            updateKpis();
+
+            const folderSelect = document.getElementById('folder-label-global');
+            if (folderSelect) {
+                const currentVal = folderSelect.value;
+                if (!data.unique_folders || data.unique_folders.length === 0) {
+                    folderSelect.innerHTML = '<option value="" disabled selected>불러온 폴더가 없습니다</option>';
+                } else {
+                    const hasActive = data.unique_folders.includes(data.active_folder_label);
+                    folderSelect.innerHTML = `<option value="" disabled ${!hasActive ? 'selected' : ''}>-- 감지 폴더 선택 --</option>`;
+                    data.unique_folders.forEach(folder => {
+                        const selected = (folder === data.active_folder_label) ? ' selected' : '';
+                        folderSelect.innerHTML += `<option value="${folder}"${selected}>${folder}</option>`;
+                    });
+                }
+                if (data.unique_folders.includes(currentVal)) {
+                    folderSelect.value = currentVal;
+                }
+            }
+            if (activeFileListTeamName) {
+                openFileListModal(activeFileListTeamName);
+            }
+        }
+
+        function updateKpis() {
+            const cards = document.querySelectorAll('.team-card');
+            let submitted = 0, duplicate = 0, missing = 0, checkNeeded = 0;
+            
+            cards.forEach(card => {
+                const status = card.getAttribute('data-status');
+                if (status === '제출 완료') submitted++;
+                else if (status === '중복 제출') duplicate++;
+                else if (status === '확인 필요') checkNeeded++;
+                else if (status === '미제출' || status === '미완성' || status === '미설정' || status === '확인 중') missing++;
+            });
+            document.getElementById('kpi-submitted').innerText = submitted + '개 조';
+            document.getElementById('kpi-duplicate').innerText = duplicate + '개 조';
+            document.getElementById('kpi-checkneeded').innerText = checkNeeded + '개 조';
+            document.getElementById('kpi-missing').innerText = missing + '개 조';
+        }
+
+        function updateLocalCardStatus(teamIdx, status) {
+            const card = document.querySelector(`.team-card[data-idx="${teamIdx}"]`);
+            if (!card) return;
+
+            card.setAttribute('data-status', status);
+            card.className = `team-card team-card-${getStatusClassSuffix(status)}`;
+            
+            const badge = card.querySelector('.badge');
+            if (badge) {
+                badge.className = `badge badge-${getStatusClassSuffix(status)}`;
+                badge.innerHTML = `<i data-lucide="${getStatusIcon(status)}" style="width:12px;height:12px;"></i> ${status}`;
+                
+                const teamNameEl = card.querySelector('.team-name');
+                const teamName = teamNameEl ? teamNameEl.innerText : '';
+                badge.setAttribute('onclick', `openStatusOverrideModal(${teamIdx}, '${teamName.replace(/'/g, "\\'")}', '${status}')`);
+            }
+            
+            const modeLabel = card.querySelector('.status-mode-label');
+            if (modeLabel) {
+                if (status === '확인 중') {
+                    modeLabel.innerText = '[자동 감지]';
+                } else {
+                    modeLabel.innerText = '[수동 지정]';
+                }
+            }
+            
+            const fileInfo = card.querySelector('.file-info');
+            if (fileInfo) {
+                const fileIcon = fileInfo.querySelector('.file-icon');
+                if (fileIcon) {
+                    fileIcon.innerHTML = `<i data-lucide="${getFileIcon(status)}" style="color: ${getFileIconColor(status)}; width: 16px; height: 16px;"></i>`;
+                }
+                const fileNameEl = fileInfo.querySelector('.file-name');
+                if (fileNameEl) {
+                    if (status === "확인 중") {
+                        fileNameEl.className = 'file-name';
+                        fileNameEl.style.color = 'var(--status-teal)';
+                        fileNameEl.style.fontWeight = '600';
+                    } else if (status === "제출 완료") {
+                        fileNameEl.className = 'file-name';
+                        fileNameEl.style.color = '';
+                        fileNameEl.style.fontWeight = '';
+                    } else if (status === "중복 제출") {
+                        fileNameEl.className = 'file-name placeholder';
+                        fileNameEl.style.color = '#fbbf24';
+                        fileNameEl.style.fontWeight = '600';
+                    } else if (status === "미완성") {
+                        fileNameEl.className = 'file-name';
+                        fileNameEl.style.color = '#fb923c';
+                        fileNameEl.style.fontWeight = '600';
+                    } else if (status === "확인 필요") {
+                        fileNameEl.className = 'file-name';
+                        fileNameEl.style.color = '#38bdf8';
+                        fileNameEl.style.fontWeight = '600';
+                    } else {
+                        fileNameEl.className = 'file-name placeholder';
+                        fileNameEl.style.color = '';
+                        fileNameEl.style.fontWeight = '';
+                    }
+                }
+            }
+
+            const metaContainer = card.querySelector('.file-meta-container');
+            if (metaContainer) {
+                const showMeta = ['제출 완료', '확인 중', '중복 제출', '미완성', '확인 필요'].includes(status);
+                metaContainer.style.display = showMeta ? 'block' : 'none';
+            }
+
+            lucide.createIcons({ node: card });
+            updateKpis();
+        }
+
+        function getStatusClassSuffix(status) {
+            switch(status) {
+                case "제출 완료": return "green";
+                case "확인 중": return "teal";
+                case "중복 제출": return "amber";
+                case "미완성": return "orange";
+                case "확인 필요": return "blue";
+                case "미제출": return "red";
+                case "미설정": return "purple";
+                default: return "gray";
+            }
+        }
+
+        function getStatusIcon(status) {
+            switch(status) {
+                case "제출 완료": return "check-circle";
+                case "확인 중": return "refresh-cw";
+                case "중복 제출": return "alert-triangle";
+                case "미완성": return "clock";
+                case "확인 필요": return "eye";
+                case "미제출": return "x-circle";
+                case "미설정": return "settings";
+                default: return "circle";
+            }
+        }
+
+        function getFileIcon(status) {
+            switch(status) {
+                case "제출 완료": return "file-text";
+                case "확인 중": return "refresh-cw";
+                case "중복 제출": return "alert-circle";
+                case "미완성": return "clock";
+                case "확인 필요": return "eye";
+                default: return "file-warning";
+            }
+        }
+
+        function getFileIconColor(status) {
+            switch(status) {
+                case "제출 완료": return "var(--status-green)";
+                case "확인 중": return "var(--status-teal)";
+                case "중복 제출": return "var(--status-amber)";
+                case "미완성": return "var(--status-orange)";
+                case "확인 필요": return "var(--status-blue)";
+                default: return "var(--text-muted)";
+            }
+        }
+
+        function autoResizeTextarea(textarea) {
+            if (!textarea) return;
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        // --- Tab Modals System ---
+        let serverStatusIntervalId = null;
+
+        function startServerStatusPolling() {
+            if (serverStatusIntervalId) return;
+            fetchServerStatus();
+            serverStatusIntervalId = setInterval(fetchServerStatus, 1000);
+            console.log("Server status polling started.");
+        }
+
+        function stopServerStatusPolling() {
+            if (serverStatusIntervalId) {
+                clearInterval(serverStatusIntervalId);
+                serverStatusIntervalId = null;
+                console.log("Server status polling stopped.");
+            }
+        }
+
+        async function fetchServerStatus() {
+            try {
+                const response = await fetch('/server-status');
+                if (response.status === 403) {
+                    stopServerStatusPolling();
+                    return;
+                }
+                const data = await response.json();
+                if (data.ok) {
+                    updateServerStatusUI(data);
+                }
+            } catch (err) {
+                console.error("Error fetching server status:", err);
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = 2;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        function formatDuration(seconds) {
+            const days = Math.floor(seconds / (3600*24));
+            const hours = Math.floor((seconds % (3600*24)) / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = seconds % 60;
+            
+            let res = '';
+            if (days > 0) res += days + '일 ';
+            if (hours > 0 || days > 0) res += hours + '시간 ';
+            if (minutes > 0 || hours > 0 || days > 0) res += minutes + '분 ';
+            res += secs + '초';
+            return res;
+        }
+
+        function updateServerStatusUI(data) {
+            // CPU
+            const cpuVal = Math.round(data.cpu_percent);
+            const cpuBadge = document.getElementById('server-cpu-badge');
+            const cpuBar = document.getElementById('server-cpu-bar');
+            if (cpuBadge) {
+                cpuBadge.innerText = cpuVal + '%';
+                cpuBadge.className = 'badge badge-static ' + getThresholdBadgeClass(cpuVal);
+            }
+            if (data.cpu_cores) {
+                document.getElementById('server-cpu-cores').innerText = data.cpu_cores + ' Core';
+            }
+            if (cpuBar) {
+                cpuBar.style.width = cpuVal + '%';
+                cpuBar.style.backgroundColor = getThresholdColor(cpuVal);
+            }
+            
+            // RAM
+            const ramVal = Math.round(data.memory.percent);
+            const ramBadge = document.getElementById('server-ram-badge');
+            const ramBar = document.getElementById('server-ram-bar');
+            if (ramBadge) {
+                ramBadge.innerText = ramVal + '%';
+                ramBadge.className = 'badge badge-static ' + getThresholdBadgeClass(ramVal);
+            }
+            if (ramBar) {
+                ramBar.style.width = ramVal + '%';
+                ramBar.style.backgroundColor = getThresholdColor(ramVal);
+            }
+            document.getElementById('server-ram-used').innerText = formatBytes(data.memory.used);
+            document.getElementById('server-ram-total').innerText = formatBytes(data.memory.total);
+            
+            // Disk
+            const diskVal = Math.round(data.disk.percent);
+            const diskBadge = document.getElementById('server-disk-badge');
+            const diskBar = document.getElementById('server-disk-bar');
+            if (diskBadge) {
+                diskBadge.innerText = diskVal + '%';
+                diskBadge.className = 'badge badge-static ' + getThresholdBadgeClass(diskVal);
+            }
+            if (diskBar) {
+                diskBar.style.width = diskVal + '%';
+                diskBar.style.backgroundColor = getThresholdColor(diskVal);
+            }
+            document.getElementById('server-disk-used').innerText = formatBytes(data.disk.used);
+            document.getElementById('server-disk-free').innerText = formatBytes(data.disk.free);
+            document.getElementById('server-disk-total').innerText = formatBytes(data.disk.total);
+            
+            // Times & PID
+            const dateStr = new Date(data.server_time).toLocaleString('ko-KR');
+            document.getElementById('server-time-text').innerText = dateStr;
+            document.getElementById('server-uptime-text').innerText = formatDuration(data.uptime_seconds);
+            document.getElementById('server-pid-text').innerText = data.process.pid;
+            document.getElementById('server-proc-mem-text').innerText = formatBytes(data.process.memory_rss);
+        }
+
+        function getThresholdBadgeClass(val) {
+            if (val >= 85) return 'badge-red';
+            if (val >= 70) return 'badge-amber';
+            return 'badge-green';
+        }
+
+        function getThresholdColor(val) {
+            if (val >= 85) return 'var(--status-red)';
+            if (val >= 70) return 'var(--status-amber)';
+            return 'var(--status-green)';
+        }
+
+        let isSettingsModified = false;
+        let originalSettingsData = {};
+
+        function backupOriginalSettings() {
+            const form = document.getElementById('settings-form');
+            originalSettingsData = {};
+            if (!form) return;
+            const inputs = form.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                const key = input.id || input.name;
+                if (key) {
+                    if (input.type === 'checkbox') {
+                        originalSettingsData[key] = input.checked;
+                    } else {
+                        originalSettingsData[key] = input.value;
+                    }
+                }
+            });
+            isSettingsModified = false;
+        }
+
+        function rollbackOriginalSettings() {
+            const form = document.getElementById('settings-form');
+            if (!form) return;
+            const inputs = form.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                const key = input.id || input.name;
+                if (key && originalSettingsData[key] !== undefined) {
+                    if (input.type === 'checkbox') {
+                        input.checked = originalSettingsData[key];
+                    } else {
+                        input.value = originalSettingsData[key];
+                    }
+                }
+            });
+            isSettingsModified = false;
+        }
+
+        // 비동기로 설정을 저장하고 결과를 반환하는 함수 (alert를 직접 호출하지 않음)
+        async function saveSettingsSilent() {
+            const form = document.getElementById('settings-form');
+            if (!form) return false;
+            
+            const oldPw = document.getElementById('settings-old-pw').value;
+            const newPw = document.getElementById('settings-new-pw').value;
+            
+            // 비밀번호 일부만 입력 시 오류
+            if ((oldPw && !newPw) || (!oldPw && newPw)) {
+                alert('현재 비밀번호와 새 비밀번호를 모두 입력해 주세요.');
+                return false;
+            }
+            
+            // 비밀번호 변경 처리
+            if (oldPw && newPw) {
+                const pwFormData = new FormData();
+                pwFormData.append('old_password', oldPw);
+                pwFormData.append('new_password', newPw);
+                try {
+                    const response = await fetch('/change-password', {
+                        method: 'POST',
+                        body: pwFormData
+                    });
+                    const result = await response.json();
+                    if (result.status !== 'success') {
+                        alert('비밀번호 변경 실패: ' + result.message);
+                        return false;
+                    }
+                } catch (error) {
+                    alert('비밀번호 변경 통신 중 오류가 발생했습니다.');
+                    return false;
+                }
+            }
+            
+            // 일반 설정 저장 처리
+            const formData = new FormData(form);
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    isSettingsModified = false;
+                    
+                    // 활성 폴더 정보 웹소켓 전송 및 페이지 깔끔 새로고침
+                    const newFolder = document.getElementById('folder-label-global').value;
+                    if (newFolder && newFolder !== currentFolder) {
+                        sessionStorage.setItem("clicked_internal_link", "true");
+                        location.href = `/?folder=${encodeURIComponent(newFolder)}`;
+                        return true;
+                    }
+                    if (ws && ws.readyState === WebSocket.OPEN && newFolder) {
+                        ws.send(JSON.stringify({action: 'select_folder', folder: newFolder}));
+                    }
+                    
+                    remainingCooldownSeconds = 60;
+                    updateCooldownUI();
+                    
+                    // 비밀번호가 변경되었을 경우 즉시 로그아웃
+                    if (oldPw && newPw) {
+                        alert('비밀번호가 성공적으로 변경되었습니다. 로그아웃됩니다.');
+                        location.href = '/logout';
+                        return false;
+                    }
+                    
+                    backupOriginalSettings();
+                    return true;
+                } else {
+                    alert('설정 저장 실패: ' + result.message);
+                    return false;
+                }
+            } catch (error) {
+                alert('서버 저장 중 오류가 발생했습니다.');
+                return false;
+            }
+        }
+
+        async function switchSettingsTab(event, tabId) {
+            if (event.currentTarget.classList.contains('active')) return;
+            
+            const targetTabBtn = event.currentTarget;
+            
+            if (isSettingsModified) {
+                if (confirm('이 설정을 저장하시겠습니까?')) {
+                    const success = await saveSettingsSilent();
+                    if (!success) {
+                        return; // 저장 실패 시 이동 안 함
+                    }
+                } else {
+                    // 취소(확인 안 누름) -> 넘기지 말고 수정 전 상태로 복구
+                    rollbackOriginalSettings();
+                    return;
+                }
+            }
+            
+            executeTabSwitch(targetTabBtn, tabId);
+        }
+
+        function executeTabSwitch(tabBtn, tabId) {
+            const tabs = document.querySelectorAll('.settings-tab-btn');
+            const panes = document.querySelectorAll('.settings-tab-pane');
+            
+            tabs.forEach(t => t.classList.remove('active'));
+            panes.forEach(p => p.classList.remove('active'));
+            
+            tabBtn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+
+            if (tabId === 'tab-server-status') {
+                startServerStatusPolling();
+            } else {
+                stopServerStatusPolling();
+            }
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settings-modal').classList.add('active');
+            isSettingsModified = false;
+            backupOriginalSettings();
+            
+            const firstTab = document.querySelector('.settings-tab-btn');
+            if (firstTab) {
+                executeTabSwitch(firstTab, 'tab-folder');
+            }
+        }
+
+        async function closeSettingsModal() {
+            if (isSettingsModified) {
+                if (confirm('이 설정을 저장하시겠습니까?')) {
+                    const success = await saveSettingsSilent();
+                    if (!success) {
+                        return; // 저장 실패 시 닫지 않음
+                    }
+                } else {
+                    // 취소 -> 수정 전 상태로 복구 후 모달 닫기
+                    rollbackOriginalSettings();
+                    closeSettingsModalActual();
+                    return;
+                }
+            }
+            closeSettingsModalActual();
+        }
+
+        function closeSettingsModalActual() {
+            document.getElementById('settings-modal').classList.remove('active');
+            isSettingsModified = false;
+            stopServerStatusPolling();
+            if (isReloadPending) {
+                isReloadPending = false;
+                window.location.reload();
+            }
+        }
+
+        function toggleExportFolderSelect() {
+            const scope = document.querySelector('input[name="export_scope"]:checked').value;
+            const selectGroup = document.getElementById('export-folder-select-group');
+            if (scope === 'folder') {
+                selectGroup.style.display = 'block';
+            } else {
+                selectGroup.style.display = 'none';
+            }
+        }
+
+        function triggerDataExport() {
+            const format = document.querySelector('input[name="export_format"]:checked').value;
+            const scope = document.querySelector('input[name="export_scope"]:checked').value;
+            const folderLabel = document.getElementById('export-folder-label').value;
+            
+            let url = `/export-data?format=${format}&scope=${scope}`;
+            if (scope === 'folder' && folderLabel) {
+                url += `&folder_label=${encodeURIComponent(folderLabel)}`;
+            }
+            
+            // 파일 직접 다운로드 트리거
+            window.location.href = url;
+        }
+
+        async function togglePresentationStatus(teamIdx) {
+            const card = document.querySelector(`.team-card[data-idx="${teamIdx}"]`);
+            if (!card) return;
+            const presBadge = card.querySelector('.presentation-badge');
+            if (!presBadge) return;
+
+            // Optimistic UI Update (즉시 UI 변경)
+            const currentText = presBadge.innerText.replace('발표: ', '').trim();
+            const isCurrentlyDone = currentText === '완료';
+            const nextStatus = isCurrentlyDone ? '대기' : '완료';
+            const isNextDone = nextStatus === '완료';
+
+            // 임시 UI 갱신
+            presBadge.className = `badge ${isNextDone ? 'badge-green' : 'badge-gray'} presentation-badge`;
+            presBadge.innerHTML = `<i data-lucide="mic" style="width:12px;height:12px;"></i> 발표: ${nextStatus}`;
+            lucide.createIcons({ node: presBadge });
+
+            const formData = new FormData();
+            formData.append('team_idx', teamIdx);
+            formData.append('folder_label', currentFolder);
+            
+            try {
+                const response = await fetch('/toggle-presentation', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.status !== 'success') {
+                    // 실패 시 원래대로 복구
+                    alert('발표 상태 변경 실패: ' + result.message);
+                    presBadge.className = `badge ${isCurrentlyDone ? 'badge-green' : 'badge-gray'} presentation-badge`;
+                    presBadge.innerHTML = `<i data-lucide="mic" style="width:12px;height:12px;"></i> 발표: ${currentText}`;
+                    lucide.createIcons({ node: presBadge });
+                }
+            } catch (error) {
+                // 실패 시 원래대로 복구
+                alert('통신 에러가 발생했습니다.');
+                presBadge.className = `badge ${isCurrentlyDone ? 'badge-green' : 'badge-gray'} presentation-badge`;
+                presBadge.innerHTML = `<i data-lucide="mic" style="width:12px;height:12px;"></i> 발표: ${currentText}`;
+                lucide.createIcons({ node: presBadge });
+            }
+        }
+
+        function openStatusOverrideModal(teamIdx, teamName, currentStatus) {
+            OVERRIDE_TEAM_IDX = teamIdx;
+            const title = document.getElementById('status-override-modal-title');
+            const desc = document.getElementById('status-override-modal-desc');
+            title.innerHTML = `<i data-lucide="edit-3" style="color: var(--primary);"></i> ${escapeHtml(teamName)} 상태 변경`;
+            desc.innerText = `현재 상태: ${currentStatus || '미설정'} · 수동 지정한 값은 자동 감지보다 우선 적용됩니다.`;
+            lucide.createIcons({ node: title });
+            document.getElementById('status-override-modal').classList.add('active');
+        }
+
+        function closeStatusOverrideModal() {
+            document.getElementById('status-override-modal').classList.remove('active');
+            if (isReloadPending) {
+                isReloadPending = false;
+                window.location.reload();
+            }
+        }
+
+        function openFileListModal(teamName) {
+            activeFileListTeamName = teamName;
+            const modal = document.getElementById('file-list-modal');
+            const title = document.getElementById('file-list-modal-title');
+            const body = document.getElementById('file-list-modal-body');
+            const teamInfo = TEAM_DATA.info[teamName] || {};
+            const files = TEAM_DATA.files[teamName] || [];
+            const teamIdx = teamInfo.idx ?? -1;
+
+            title.innerHTML = `<i data-lucide="files" style="color: var(--primary);"></i> ${escapeHtml(teamName)} 제출 파일 목록`;
+            lucide.createIcons({ node: title });
+
+            if (!files.length) {
+                body.innerHTML = '<div style="color: #94a3b8; font-size: 0.95rem;">제출된 파일이 없습니다.</div>';
+            } else {
+                const selectedFileId = teamInfo.selected_file_id || (files.length === 1 ? files[0].id : '');
+                body.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:0.6rem;">
+                        ${files.map(file => {
+                            const fileId = file.id || '';
+                            const isSelected = Boolean(selectedFileId && fileId && selectedFileId === fileId);
+                            const isSingleFile = files.length === 1;
+                            
+                            let buttonHtml = '';
+                            if (isSingleFile) {
+                                buttonHtml = '<span class="badge badge-static badge-green" style="padding:0.4rem 0.8rem; font-size:0.8rem;"><i data-lucide="check" style="width:12px;height:12px;"></i> 대표 지정됨</span>';
+                            } else if (isSelected) {
+                                buttonHtml = '<span class="badge badge-static badge-green" style="padding:0.4rem 0.8rem; font-size:0.8rem;"><i data-lucide="check" style="width:12px;height:12px;"></i> 대표 지정됨</span>';
+                            } else {
+                                buttonHtml = `<button type="button" class="btn btn-primary" style="padding:0.45rem 0.9rem; font-size:0.8rem;" onclick="selectFileDesignation(${teamIdx}, '${fileId}', '${file.url}')">대표 지정</button>`;
+                            }
+
+                            return `
+                                <div style="padding:0.85rem 1rem; border:1px solid rgba(255,255,255,0.06); border-radius:12px; background: rgba(255,255,255,0.02);">
+                                    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap: wrap;">
+                                        <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:0.35rem;">
+                                            <div title="${escapeHtml(file.name)}" style="font-weight:700; color:#f8fafc; font-size:0.92rem; word-break:break-all; white-space:normal; overflow-wrap:break-word; line-height:1.4;">${escapeHtml(file.name)}</div>
+                                            <div style="font-size:0.78rem; color:#cbd5e1; display:flex; flex-direction:column; gap:0.2rem; margin-top: 0.15rem;">
+                                                <span><strong style="color:var(--text-muted); display:inline-block; width:65px;">최초 업로드:</strong> ${escapeHtml(file.created_at || '-')}</span>
+                                                <span><strong style="color:var(--text-muted); display:inline-block; width:65px;">최종 수정:</strong> ${escapeHtml(file.updated_at || '-')}</span>
+                                                <span><strong style="color:var(--text-muted); display:inline-block; width:65px;">수정자:</strong> ${escapeHtml(file.modifier || '-')}</span>
+                                            </div>
+                                        </div>
+                                        <div style="flex-shrink: 0; align-self: center;">
+                                            ${buttonHtml}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+            modal.classList.add('active');
+            lucide.createIcons({ node: body });
+        }
+
+        function closeFileListModal() {
+            document.getElementById('file-list-modal').classList.remove('active');
+            activeFileListTeamName = null;
+            if (isReloadPending) {
+                isReloadPending = false;
+                window.location.reload();
+            }
+        }
+
+        function togglePasswordVisibility(inputId, toggleEl) {
+            const input = document.getElementById(inputId);
+            if (!input || !toggleEl) return;
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            toggleEl.setAttribute('aria-pressed', String(!isPassword));
+            toggleEl.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" style="width: 16px; height: 16px;"></i>`;
+            lucide.createIcons({ node: toggleEl });
+        }
+
+        function renderStopUpdateFolders(uniqueFolders, disabledMap) {
+            const listEl = document.getElementById('stop-update-folder-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            
+            if (!uniqueFolders || !uniqueFolders.length) {
+                listEl.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem; padding:0.5rem 0;">조회된 폴더 목록이 없습니다.</div>';
+                return;
+            }
+
+            uniqueFolders.forEach(folder => {
+                if (folder === "설정 필요" || folder === "아직 확인 전") return;
+                const isDisabled = !!disabledMap[folder];
+                listEl.innerHTML += `
+                    <div style="display:flex; align-items:center; justify-content:space-between; padding:0.6rem 0.85rem; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; gap: 1rem;">
+                        <span style="font-weight:600; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;" title="${escapeHtml(folder)}">${escapeHtml(folder)}</span>
+                        <div style="display:flex; align-items:center; gap:0.4rem; flex-shrink: 0;">
+                            <input type="checkbox" id="stop-chk-${escapeHtml(folder)}" onchange="toggleFolderDisable('${escapeHtml(folder)}', this.checked)" ${isDisabled ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">
+                            <label for="stop-chk-${escapeHtml(folder)}" style="color:${isDisabled ? '#f87171' : '#cbd5e1'}; font-size:0.8rem; cursor:pointer; margin:0; font-weight:700;">${isDisabled ? '스캔 중지됨' : '자동 스캔 중'}</label>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleFolderDisable(folder, checked) {
+            FOLDER_REFRESH_DISABLED[folder] = checked;
+            document.getElementById('hidden-folder-refresh-disabled').value = JSON.stringify(FOLDER_REFRESH_DISABLED);
+            
+            const label = document.querySelector(`label[for="stop-chk-${folder}"]`);
+            if (label) {
+                label.innerText = checked ? '스캔 중지됨' : '자동 스캔 중';
+                label.style.color = checked ? '#f87171' : '#cbd5e1';
+            }
+        }
+
+        // --- Settings Submissions ---
+        async function handleSettingsFormSubmit(event) {
+            event.preventDefault();
+            const form = event.target;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            try {
+                const success = await saveSettingsSilent();
+                if (success) {
+                    alert('설정이 저장되었습니다.');
+                    closeSettingsModalActual();
+                }
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function selectFileDesignation(teamIdx, fileId, fileUrl) {
+            const formData = new FormData();
+            formData.append('team_idx', teamIdx);
+            formData.append('file_id', fileId);
+            formData.append('folder_label', currentFolder);
+            
+            try {
+                const response = await fetch('/select-file', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    closeFileListModal();
+                    updateLocalCardStatus(teamIdx, "확인 중");
+                } else {
+                    alert('대표 지정 실패: ' + result.message);
+                }
+            } catch (error) {
+                alert('네트워크 오류');
+            }
+        }
+
+        async function saveTeamComment(teamIdx, value, textarea) {
+            const formData = new FormData();
+            formData.append('team_idx', teamIdx);
+            formData.append('comment', value || '');
+            formData.append('folder_label', currentFolder);
+            
+            try {
+                const response = await fetch('/save-comment', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    const commentIcon = document.getElementById(`comment-icon-${teamIdx}`);
+                    const commentColor = value.trim() ? '#ffffff' : 'rgba(255,255,255,0.2)';
+                    if (commentIcon) commentIcon.style.color = commentColor;
+                    textarea.style.color = commentColor;
+                } else {
+                    alert('메모 저장 실패');
+                }
+            } catch (error) {
+                console.error('Comment save error:', error);
+            }
+        }
+
+        async function saveOverrideStatus(status) {
+            if (OVERRIDE_TEAM_IDX < 0) return;
+            const formData = new FormData();
+            formData.append('team_idx', OVERRIDE_TEAM_IDX);
+            formData.append('status', status);
+            formData.append('folder_label', currentFolder);
+            
+            try {
+                const response = await fetch('/override-status', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    closeStatusOverrideModal();
+                    if (result.changed) {
+                        const targetStatus = (status === 'auto' || status === '') ? '확인 중' : status;
+                        updateLocalCardStatus(OVERRIDE_TEAM_IDX, targetStatus);
+                    }
+                } else {
+                    alert('상태 저장 실패');
+                }
+            } catch (error) {
+                alert('통신 에러');
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            startCooldownTimer();
+            updateKpis();
+            document.querySelectorAll('textarea').forEach(autoResizeTextarea);
+            
+
+
+            // Listen to settings form modifications
+            const settingsForm = document.getElementById('settings-form');
+            if (settingsForm) {
+                settingsForm.addEventListener('input', () => { isSettingsModified = true; });
+                settingsForm.addEventListener('change', () => { isSettingsModified = true; });
+            }
+
+            const globalSelect = document.getElementById('folder-label-global');
+            if (globalSelect) {
+                globalSelect.addEventListener('change', (e) => {
+                    isSettingsModified = true;
+                });
+            }
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    closeSettingsModal();
+                    closeFileListModal();
+                    closeStatusOverrideModal();
+                }
+            });
+
+            connect();
+
+            // Periodically sync remaining time with server every 60 seconds
+            setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    console.log("Requesting time sync from server...");
+                    ws.send(JSON.stringify({ action: "sync_time" }));
+                }
+            }, 60000);
+        });
+    </script>
+</body>
+</html>

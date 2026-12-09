@@ -1,0 +1,126 @@
+{
+    "folder_label": "test_folder",
+    "teams": [
+        {
+            "name": "팀1_수정",
+            "root_folder_id": "test_root_id",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": "테스트주제"
+        },
+        {
+            "name": "팀2",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀3",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀4",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀5",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀6",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀7",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀8",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀9",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀10",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀11",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        },
+        {
+            "name": "팀12",
+            "root_folder_id": "",
+            "member_name": "",
+            "selected_file_id": "",
+            "comment": "",
+            "override_status": "",
+            "topic": ""
+        }
+    ],
+    "folder_topics": {},
+    "admin_pw_hash": "db7b9df90271c42551833bac675c5d2c7bd87111d4205d890d436cc27f79040e",
+    "admin_pw_salt": "0ed2fa09400e40568f0ac809a6fada91",
+    "active_folder_label": "test_folder",
+    "active_folder_display_name": "test_folder",
+    "auto_refresh_enabled": true,
+    "auto_refresh_interval_hours": 1,
+    "last_checked_at": "2026-08-25T22:51:51.458870+09:00",
+    "next_scheduled_check_at": "2026-08-25T23:51:51.458870+09:00",
+    "manual_refresh_cooldown_seconds": 60,
+    "folder_refresh_disabled": {},
+    "stopped_folders": [],
+    "auto_check_interval": 3600
+}
