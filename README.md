@@ -3,6 +3,7 @@
 A real-time web dashboard built with **FastAPI**, **WebSockets**, and the **Google Drive API** to monitor presentation and document submissions across up to 12 teams. It automatically inspects submitted files (Google Slides, Google Docs, PDF, PPTX, HWP, HWPX) for completion/closing keywords, tracks presentation progress, supports manual overrides and team notes, exports reports to Excel (`.xlsx`), and monitors host server resources in real time.
 
 > **Language & Localization Note**: This system's web interface (`templates/login.html`, `templates/admin_dashboard.html`), status labels (e.g., `제출 완료`, `중복 제출`, `확인 필요`, `미제출 / 미완성`, `발표: 대기` / `발표: 완료`), and timestamps (`KST` / `Asia/Seoul`) are built in **Korean**.
+> **Development**: This system was developed in collaboration with **Google Antigravity** (AI coding agent).
 
 ---
 
@@ -205,6 +206,7 @@ For deploying behind **Nginx** with HTTPS on an **Ubuntu Server**, see the step-
 **FastAPI**, **WebSockets**, **Google Drive API**를 기반으로 최대 12개 팀의 발표 자료 및 과제 제출 현황을 실시간으로 모니터링하는 웹 대시보드입니다. 제출된 파일(Google Slides, Google Docs, PDF, PPTX, HWP, HWPX)의 마지막 페이지/슬라이드를 자동으로 분석하여 마무리 키워드 포함 여부를 판별하며, 발표 진행 상태 관리, 수동 상태 변경, 팀별 메모, 엑셀(`.xlsx`) 내보내기, 서버 리소스 실시간 모니터링 기능을 제공합니다.
 
 > **UI 및 시스템 언어 안내**: 본 시스템의 웹 인터페이스(`templates/login.html`, `templates/admin_dashboard.html`), 상태 배지(`제출 완료`, `중복 제출`, `확인 필요`, `미제출 / 미완성`, `발표: 대기` / `발표: 완료`), 안내 메시지 및 시간대(`KST` / `Asia/Seoul`)는 **한국어**를 기본으로 제작되었습니다.
+> **개발 환경**: 본 시스템은 **Google Antigravity**(AI 코딩 에이전트)와의 협업으로 개발되었습니다.
 
 ---
 
