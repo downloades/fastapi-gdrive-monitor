@@ -117,7 +117,7 @@ fastapi-gdrive-monitor/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/chohyeongjun/fastapi-gdrive-monitor.git
+git clone https://github.com/downloades/fastapi-gdrive-monitor.git
 cd fastapi-gdrive-monitor
 ```
 
@@ -302,7 +302,7 @@ fastapi-gdrive-monitor/
 
 ### 1. 저장소 클론
 ```bash
-git clone https://github.com/chohyeongjun/fastapi-gdrive-monitor.git
+git clone https://github.com/downloades/fastapi-gdrive-monitor.git
 cd fastapi-gdrive-monitor
 ```
 
